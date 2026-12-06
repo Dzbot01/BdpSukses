@@ -2,8 +2,14 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "bdpsukses",
   "compatibility_date": "2026-11-01",
+  "main": "worker/index.js",
+  "vars": {
+    "ADMIN_EMAIL": "servindo342@gmail.com"
+  },
   "assets": {
     "directory": "./",
-    "not_found_handling": "single-page-application"
+    "not_found_handling": "single-page-application",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
   }
 }

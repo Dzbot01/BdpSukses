@@ -65,6 +65,22 @@ export function syncSpaFiles() {
     );
   }
 
+  // 2b. Pastikan stylesheet Artikel editorial & Portal (Auth/Admin/AI) termuat dengan path relatif.
+  html = html.replace(/href="\/assets\/(artikel|portal)\.css"/g, 'href="./assets/$1.css"');
+  if (!html.includes('assets/portal.css')) {
+    if (html.includes('assets/artikel.css')) {
+      html = html.replace(
+        /([ \t]*<link rel="stylesheet" href="\.\/assets\/artikel\.css"[^>]*>)/i,
+        '$1\n    <link rel="stylesheet" href="./assets/portal.css">',
+      );
+    } else {
+      html = html.replace(
+        /<\/head>/i,
+        '    <link rel="stylesheet" href="./assets/artikel.css">\n    <link rel="stylesheet" href="./assets/portal.css">\n  </head>',
+      );
+    }
+  }
+
   // 3. Sisipkan / perbarui blok bootstrap SPA tepat setelah meta viewport.
   const bootstrapBlock = [
     `    ${START}`,

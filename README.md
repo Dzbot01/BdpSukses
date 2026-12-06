@@ -2,12 +2,46 @@
 
 Website komunitas **SMK Bisnis Daring & Pemasaran (BDP) 2023–2026** — "Building Dreams Together".
 
-Repositori ini berisi hasil build produksi SPA (React 19 + React Router `BrowserRouter`)
-beserta skrip pemeliharaan untuk modul **Artikel**, halaman **404 internal**, dan mekanisme
-fallback universal agar **refresh / deep-link tidak pernah 404** di berbagai hosting statis
-(termasuk Cloudflare Workers Builds yang dipakai di produksi).
+Repositori ini berisi hasil build produksi SPA (React 19 + React Router `BrowserRouter`),
+**Cloudflare Worker API** (`worker/index.js`) yang terhubung ke **Supabase** (database CMS,
+penyimpanan media, dan **Google OAuth** dengan role `user` / `admin`), **Admin Panel**,
+halaman **Artikel** bergaya editorial tanpa kartu, **Tanya AI** yang dapat dikustomisasi,
+serta mekanisme fallback universal agar **refresh / deep-link tidak pernah 404**.
+
+## Arsitektur Singkat
+
+```text
+Browser (React SPA)
+ ├── /assets/*, /* (non-API) ──────────► Cloudflare Static Assets (SPA fallback -> index.html)
+ │                                       key Supabase TIDAK PERNAH masuk bundle / HTML klien
+ └── /api/* ──(run_worker_first)──────► Cloudflare Worker (worker/index.js)
+                                        ├── env.SUPABASE_URL + env.SUPABASE_PUBLISHABLE_KEY (Secrets)
+                                        ├── env.SUPABASE_SECRET_KEY (opsional, admin ops)
+                                        ├── Cookie httpOnly bdp_at / bdp_rt (refresh otomatis)
+                                        └── Supabase Auth (Google PKCE), PostgREST (RLS), Storage
+```
+
+- **Role**: `user` (dapat masuk via Google & membaca artikel) dan `admin` (akses `/admin/*`).
+  Admin utama **`servindo342@gmail.com`** selalu terkunci sebagai admin aktif (tidak bisa diturunkan
+  atau disuspend, termasuk lewat API langsung).
+- **Admin Panel** (muncul otomatis di sidebar bila admin masuk):
+  1. **Pengaturan** (`/admin/pengaturan`): ubah semua gambar/media di setiap halaman (tercatat judul &
+     letaknya dalam **99 slot** katalog di `shared/asset-catalog.json`), ganti lagu latar, dan
+     kustomisasi modal/halaman Tanya AI. Perubahan berlaku langsung di seluruh halaman.
+  2. **Buat Artikel** (`/admin/artikel`): editor WYSIWYG ala Word (heading, font, warna, daftar,
+     tabel, kutipan, gambar/unggah, tautan, kode, pratinjau, Daftar Isi otomatis) + thumbnail & status
+     publikasi/revisi.
+  3. **Data User** (`/admin/users`): statistik pengguna, pencarian, ubah role `user`/`admin`, dan
+     suspend/aktifkan akun (kecuali admin utama).
+- **Artikel** (`/artikel`): tampilan editorial profesional **tanpa card** dan **tanpa label/badge di
+  atas thumbnail**. Kolom samping berisi **Daftar Isi / Navigasi Artikel** profesional. 4 artikel bawaan
+  tetap tampil sebagai fallback offline dan digabung dengan artikel dari Supabase.
+
+---
 
 ## Menjalankan Preview Lokal
+
+**Statis saja** (tanpa backend API):
 
 ```bash
 node scripts/serve.mjs
@@ -21,86 +55,142 @@ BASE_PATH=/BdpSukses PORT=4174 node scripts/serve.mjs
 # Buka http://localhost:4174/BdpSukses/
 ```
 
+**Dengan Worker + Supabase lokal** (`workerd` asli via Wrangler):
+
+```bash
+cp .dev.vars.example .dev.vars
+# Isi SUPABASE_PUBLISHABLE_KEY di .dev.vars (file ini sudah di-gitignore, JANGAN di-commit)
+npx -y wrangler@4.171.0 dev --port 8787
+# Buka http://127.0.0.1:8787/
+```
+
+---
+
+## Setup Produksi: Supabase + Google OAuth + Cloudflare Secrets
+
+### 1. Siapkan Database & Storage di Supabase
+
+Project: **`https://bsfiluespnzvrsdzkipj.supabase.co`**
+
+Di **Supabase Dashboard → SQL Editor**, jalankan berurutan:
+
+1. `supabase/migrations/20261206000000_init_bdp_portal.sql` — membuat tabel `profiles`,
+   `site_settings`, `site_assets`, `articles`, `article_revisions`, fungsi/trigger RLS, dan bucket
+   Storage `article-media` (idempoten, aman dijalankan ulang).
+2. `supabase/seed.sql` — mengisi 99 slot katalog aset awal + pengaturan default (musik & Tanya AI).
+
+Ambil **Publishable key** (`sb_publishable_...`) di **Project Settings → API Keys**. Jangan pernah
+menaruh *secret key* di kode klien atau di Git.
+
+### 2. Aktifkan Login Google di Supabase
+
+1. Di **Google Cloud Console → APIs & Services → Credentials → OAuth Client ID (Web application)**,
+   tambahkan **Authorized redirect URI**:
+   ```text
+   https://bsfiluespnzvrsdzkipj.supabase.co/auth/v1/callback
+   ```
+2. Di **Supabase Dashboard → Authentication → Sign In / Providers → Google**:
+   - Aktifkan Google, masukkan **Client ID** & **Client Secret** dari langkah 1.
+3. Di **Authentication → URL Configuration**:
+   - **Site URL**: `https://<domain-produksi-anda>` (mis. `https://bdpsukses.<akun>.workers.dev` atau custom domain).
+   - **Redirect URLs**: tambahkan `https://<domain-produksi-anda>/api/auth/callback`
+     (dan `http://127.0.0.1:8787/api/auth/callback` bila ingin mencoba login lokal).
+   - **Add users automatically** di Authentication → Sign In / Up disarankan tetap aktif agar profil
+     user baru otomatis dibuat dengan role `user`.
+
+### 3. Set Cloudflare Secrets (di luar Git)
+
+Dari root repositori (login Wrangler sekali dengan `npx wrangler login`):
+
+```bash
+npx wrangler secret put SUPABASE_URL
+# tempel: https://bsfiluespnzvrsdzkipj.supabase.co
+
+npx wrangler secret put SUPABASE_PUBLISHABLE_KEY
+# tempel publishable key (sb_publishable_...)
+
+# Opsional — hanya bila dibutuhkan untuk operasi server tingkat lanjut:
+npx wrangler secret put SUPABASE_SECRET_KEY
+```
+
+`ADMIN_EMAIL=servindo342@gmail.com` sudah didefinisikan sebagai variabel non-rahasia di `wrangler.jsonc`.
+Setelah secret diset, jalankan `npx wrangler deploy` (atau push ke `main` untuk Workers Builds),
+lalu masuk lewat tombol **Masuk** di header menggunakan `servindo342@gmail.com`.
+
+---
+
 ## Build & Pengujian
 
 ```bash
-# Kompilasi src/ (Artikel + NotFoundPage), patch BrowserRouter (basename + route "*"),
-# dan sinkronkan index.html, 200.html, dan 404.html.
+# Sinkronkan katalog aset & seed SQL bila ada perubahan data artikel/katalog
+node scripts/extract-asset-catalog.mjs
+node scripts/generate-seed-sql.mjs
+
+# Kompilasi src/ (Artikel, Admin Panel, Auth, Tanya AI, NotFoundPage), injeksi PortalProvider
+# & mediaInterceptor ke bundle utama, patch BrowserRouter, dan sinkronkan index/200/404.html.
+# Build bersifat idempoten (dijalankan berulang menghasilkan byte yang sama).
 node scripts/build.mjs
 
 # Pengujian DOM end-to-end (memerlukan jsdom@25)
 npm install --no-save jsdom@25
-node scripts/test-artikel.mjs
-node scripts/test-routing.mjs
+node scripts/test-artikel.mjs     # 23 skenario DOM (artikel, auth modal, admin, live override)
+node scripts/test-routing.mjs     # 12 grup routing/SPA root & subfolder + idempotensi build
 
-# Smoke test terhadap runtime Cloudflare Workers asli (workerd via wrangler dev)
+# Unit/integration test Worker API dengan mock Supabase REST/Auth (tanpa dependensi eksternal)
+node scripts/test-worker.mjs      # 9 skenario (PKCE, CSRF, RLS/role, sanitizer, CRUD, upload)
+
+# Smoke test terhadap runtime Cloudflare Workers asli (workerd via wrangler dev + dry-run)
 node scripts/smoke-worker.mjs
 ```
 
+---
+
 ## Mengapa Dulu 404 Saat Refresh & Bagaimana Diperbaiki?
 
-React Router memakai `BrowserRouter` (URL bersih seperti `/artikel/slug` dan `/members`).
-Saat user berpindah halaman lewat klik di dalam aplikasi, URL diubah lewat History API tanpa
-meminta file ke server. Namun saat user menekan **Refresh (F5)** atau membuka tautan langsung,
-browser meminta `/artikel/slug` ke server — dan server statis mencari file fisik
-`artikel/slug/index.html` yang tidak ada.
+React Router memakai `BrowserRouter` (URL bersih seperti `/artikel/slug`, `/admin/pengaturan`, dan
+`/members`). Saat user berpindah halaman lewat klik di dalam aplikasi, URL diubah lewat History API
+tanpa meminta file ke server. Namun saat user menekan **Refresh (F5)** atau membuka tautan langsung,
+browser meminta path tersebut ke server — dan server statis mencari file fisik yang tidak ada.
 
-Sebelumnya hanya ada `.htaccess` (khusus Apache) dan `404.html` berupa halaman statis biasa.
-Hosting statis seperti Cloudflare Workers, GitHub Pages, Netlify, dan Vercel **mengabaikan `.htaccess`**,
-sehingga refresh menampilkan 404.
-
-> **Akar masalah khusus Cloudflare Workers (produksi):**
-> Berbeda dengan Cloudflare Pages / GitHub Pages, **Workers Static Assets memakai
-> `not_found_handling: "none"` secara default**. Artinya, saat path tidak cocok dengan file
-> fisik, Workers langsung membalas `404 Not Found` kosong dari edge — **`404.html` pun tidak
-> pernah disajikan** kecuali mode fallback diaktifkan secara eksplisit di `wrangler.jsonc`.
-> Oleh karena itu repositori ini menyertakan `wrangler.jsonc` dengan
-> `assets.not_found_handling = "single-page-application"` agar semua rute non-file langsung
-> dilayani `index.html` dengan status **200 OK**, serta `.assetsignore` agar `.git/`, `src/`,
-> dan `scripts/` tidak ikut terunggah sebagai aset publik.
-
-Solusi yang kini tersedia bekerja di semua hosting tanpa konfigurasi yang saling bertabrakan:
+> **Catatan khusus Cloudflare Workers (produksi):**
+> **Workers Static Assets memakai `not_found_handling: "none"` secara default**, sehingga path tanpa
+> file fisik langsung dibalas `404 Not Found` dari edge — `404.html` pun tidak pernah disajikan.
+> `wrangler.jsonc` kini menyetel `assets.not_found_handling = "single-page-application"` agar semua
+> rute non-file dilayani `index.html` dengan status **200 OK**, sedangkan `run_worker_first: ["/api/*"]`
+> memastikan hanya endpoint `/api/*` yang masuk ke `worker/index.js` (path lain langsung dilayani
+> dari Static Assets untuk performa maksimal). `.assetsignore` memastikan `.git/`, `src/`, `scripts/`,
+> `worker/`, `supabase/`, dan `.dev.vars*` tidak pernah terekspos publik.
 
 | Hosting | Mekanisme | Berkas |
 | --- | --- | --- |
-| **Cloudflare Workers** (produksi) | `not_found_handling: "single-page-application"` menyajikan `index.html` langsung dengan status **200 OK** untuk semua rute non-file (tanpa perlu redirect), sementara file aset asli tetap dilayani apa adanya | `wrangler.jsonc` + `.assetsignore` |
-| **Cloudflare Pages / Netlify / Vercel** | Bila tanpa rewrite native, permintaan rute non-file dilayani `404.html` → menangkap URL asli & mengalihkan ke `/?/<path>&<query>#<hash>` → bootstrap `index.html` memulihkan URL persis via `history.replaceState` sebelum React dimuat | `404.html` + `index.html` |
-| **GitHub Pages** (root & `/BdpSukses/`) | Pemulihan via `404.html` + bootstrap `index.html` (termasuk deteksi otomatis subfolder repo) | `404.html` + `index.html` |
+| **Cloudflare Workers** (produksi) | `not_found_handling: "single-page-application"` + Worker untuk `/api/*`; file aset asli tetap dilayani apa adanya | `wrangler.jsonc` + `worker/index.js` + `.assetsignore` |
+| **Cloudflare Pages / Netlify / Vercel** | Bila tanpa rewrite native, `404.html` menangkap URL asli → `/?/<path>&<query>#<hash>` → bootstrap `index.html` memulihkan URL via `history.replaceState` sebelum React dimuat *(catatan: `/api/*` hanya tersedia di Cloudflare Workers)* | `404.html` + `index.html` |
+| **GitHub Pages** (root & `/BdpSukses/`) | Pemulihan via `404.html` + bootstrap `index.html` (deteksi otomatis subfolder repo) | `404.html` + `index.html` |
 | **Surge.sh** | Fallback SPA native status `200` via salinan `index.html` | `200.html` |
-| **Apache / cPanel** | `mod_rewrite` mengarahkan rute non-file ke `index.html` (status `200`), dengan `404.html` sebagai cadangan | `.htaccess` + `404.html` |
+| **Apache / cPanel** | `mod_rewrite` mengarahkan rute non-file ke `index.html` (status `200`) | `.htaccess` + `404.html` |
 
 Selain itu:
-- **Subfolder aman**: bootstrap menyetel `<base href>` dinamis (`/` atau `/BdpSukses/`) dan
-  meneruskan `window.__BDP_BASENAME__` ke `<BrowserRouter basename="...">`. Semua aset di
-  `index.html` memakai path relatif `./assets/...` dan gambar lokal artikel memakai `assetUrl()`.
-- **Query & hash utuh**: parameter seperti `?q=pkl&tab=alur#alur-pelaksanaan-pkl` dipulihkan apa
-  adanya, dan halaman detail artikel otomatis menggulir ke heading `#hash` setelah render.
-- **Anti-loop**: `404.html` memiliki pengaman `sessionStorage` agar tidak reload terus-menerus jika
-  `index.html` tidak sengaja tidak terunggah.
-- **URL benar-benar tidak dikenal**: `<Route path="*">` menampilkan halaman 404 bergaya kartun BDP
-  (`src/NotFoundPage.jsx`) lengkap dengan tombol *Kembali ke Beranda* dan *Baca Artikel BDP*,
-  bukan lagi `<main>` kosong.
+- **Subfolder aman**: bootstrap menyetel `<base href>` dinamis dan meneruskan `window.__BDP_BASENAME__`
+  ke `<BrowserRouter basename="...">`. Semua aset memakai path relatif `./assets/...` dan gambar lokal
+  memakai `assetUrl()`.
+- **Query & hash utuh**: `?q=pkl&tab=alur#alur-pelaksanaan-pkl` dipulihkan apa adanya; halaman detail
+  artikel otomatis menggulir ke heading `#hash` setelah render.
+- **Anti-loop**: `404.html` memiliki pengaman `sessionStorage` agar tidak reload berulang.
+- **URL tak dikenal**: `<Route path="*">` menampilkan halaman 404 BDP (`src/NotFoundPage.jsx`) dengan
+  tombol *Kembali ke Beranda* dan *Baca Artikel BDP*.
 
 ### Catatan Deploy
 
-1. **Cloudflare Workers Builds** (hosting produksi saat ini, terhubung ke branch `main`):
-   - Cukup merge ke `main` — `wrangler.jsonc` di root repo otomatis dibaca oleh
-     `npx wrangler deploy` (kompatibel juga bila perintah dashboard masih menyertakan `--assets ./`).
-   - Field `routes` sengaja tidak ditulis di `wrangler.jsonc` agar custom domain / route yang
-     dipasang lewat dashboard tetap dipertahankan oleh Wrangler.
+1. **Cloudflare Workers Builds** (terhubung ke branch `main`):
+   - Merge ke `main` — `wrangler.jsonc` otomatis dibaca oleh `npx wrangler deploy` (tetap kompatibel
+     bila perintah dashboard menyertakan `--assets ./`).
+   - Field `routes` sengaja tidak ditulis agar custom domain dashboard tetap dipertahankan.
    - **Jangan menambahkan `_redirects` berisi `/* /index.html 200`**: Workers Static Assets
-     mengevaluasi `_redirects` *sebelum* pencocokan aset sehingga aturan tersebut ikut
-     mencocokkan `/index.html` dan ditolak saat upload dengan error `100324` (*Infinite loop*).
-     SPA fallback sudah ditangani secara native oleh `not_found_handling`.
+     mengevaluasi `_redirects` *sebelum* pencocokan aset sehingga ikut mencocokkan `/index.html` dan
+     ditolak saat upload dengan error `100324` (*Infinite loop*).
 2. **GitHub Pages**: aktifkan di *Settings → Pages → Deploy from a branch* (`main` / `(root)`).
-   Nama repo terdeteksi otomatis dari `git remote get-url origin` dan ditulis ke
-   `<meta name="bdp-repo">` oleh `scripts/sync-spa.mjs`.
-3. **Subfolder kustom di luar `*.github.io`**: tambahkan
-   `<meta name="bdp-base" content="/nama-subfolder/">` tepat di atas komentar
-   `<!-- spa-bootstrap:start -->` pada `index.html` dan di `<head>` `404.html` (atau set di
-   `scripts/sync-spa.mjs` lalu jalankan `node scripts/build.mjs`).
-4. **Apache/cPanel**: pastikan `mod_rewrite` aktif dan direktori situs mengizinkan override
-   (`AllowOverride All` atau minimal `FileInfo`). Jika dipasang di subfolder Apache tanpa rewrite,
-   `ErrorDocument`/`404.html` tetap memulihkan rute lewat mekanisme redirect di atas.
+3. **Subfolder kustom di luar `*.github.io`**: set `<meta name="bdp-base" content="/nama-subfolder/">`
+   di `scripts/sync-spa.mjs` lalu jalankan `node scripts/build.mjs`.
+4. **Apache/cPanel**: pastikan `mod_rewrite` aktif dan `AllowOverride All` (minimal `FileInfo`).
 
 Dokumentasi modul Artikel: [`src/artikel/README.md`](src/artikel/README.md).
