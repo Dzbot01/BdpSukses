@@ -584,11 +584,25 @@ try {
       false,
       '_redirects catch-all dilarang: Cloudflare Workers menolak /* /index.html 200 (error 100324 infinite loop)',
     );
+
+    // Tanpa not_found_handling="single-page-application", Workers Static Assets memakai
+    // default "none" (404 edge kosong) sehingga 404.html pun tidak pernah disajikan.
+    const wranglerRaw = readFileSync(join(ROOT, 'wrangler.jsonc'), 'utf8');
+    const wrangler = JSON.parse(wranglerRaw.replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, ''));
+    assert.equal(wrangler.name, 'bdpsukses');
+    assert.equal(wrangler.assets?.directory, './');
+    assert.equal(wrangler.assets?.not_found_handling, 'single-page-application');
+    assert.equal(wrangler.routes, undefined, 'routes tidak diset agar custom domain dashboard tetap dipertahankan');
+    const assetsIgnore = readFileSync(join(ROOT, '.assetsignore'), 'utf8');
+    for (const blocked of ['/.git/**', '/scripts/**', '/src/**', '/.htaccess']) {
+      assert.ok(assetsIgnore.includes(blocked), `.assetsignore harus memuat ${blocked}`);
+    }
+
     const htaccess = readFileSync(join(ROOT, '.htaccess'), 'utf8');
     assert.match(htaccess, /RewriteCond %\{REQUEST_FILENAME\} !-f/);
     assert.match(htaccess, /RewriteRule \. index\.html \[L\]/);
     assert.doesNotMatch(indexHtml, /(?:src|href)="\/assets\//, 'index.html tidak boleh memakai path /assets/ absolut');
-    pass('Berkas hosting valid: 404.html, 200.html, .htaccess & aset relatif (tanpa _redirects yang memicu error 100324 di Cloudflare Workers)');
+    pass('Berkas hosting valid: wrangler.jsonc (SPA not_found_handling), .assetsignore, 404.html, 200.html, .htaccess & aset relatif');
 
     const watched = ['assets/index-B_CSv1h9.js', 'index.html', '200.html', '404.html'];
     const before = Object.fromEntries(watched.map((f) => [f, hashFile(f)]));

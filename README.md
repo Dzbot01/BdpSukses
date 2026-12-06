@@ -32,6 +32,9 @@ node scripts/build.mjs
 npm install --no-save jsdom@25
 node scripts/test-artikel.mjs
 node scripts/test-routing.mjs
+
+# Smoke test terhadap runtime Cloudflare Workers asli (workerd via wrangler dev)
+node scripts/smoke-worker.mjs
 ```
 
 ## Mengapa Dulu 404 Saat Refresh & Bagaimana Diperbaiki?
@@ -46,13 +49,23 @@ Sebelumnya hanya ada `.htaccess` (khusus Apache) dan `404.html` berupa halaman s
 Hosting statis seperti Cloudflare Workers, GitHub Pages, Netlify, dan Vercel **mengabaikan `.htaccess`**,
 sehingga refresh menampilkan 404.
 
+> **Akar masalah khusus Cloudflare Workers (produksi):**
+> Berbeda dengan Cloudflare Pages / GitHub Pages, **Workers Static Assets memakai
+> `not_found_handling: "none"` secara default**. Artinya, saat path tidak cocok dengan file
+> fisik, Workers langsung membalas `404 Not Found` kosong dari edge — **`404.html` pun tidak
+> pernah disajikan** kecuali mode fallback diaktifkan secara eksplisit di `wrangler.jsonc`.
+> Oleh karena itu repositori ini menyertakan `wrangler.jsonc` dengan
+> `assets.not_found_handling = "single-page-application"` agar semua rute non-file langsung
+> dilayani `index.html` dengan status **200 OK**, serta `.assetsignore` agar `.git/`, `src/`,
+> dan `scripts/` tidak ikut terunggah sebagai aset publik.
+
 Solusi yang kini tersedia bekerja di semua hosting tanpa konfigurasi yang saling bertabrakan:
 
 | Hosting | Mekanisme | Berkas |
 | --- | --- | --- |
-| **Cloudflare Workers / Pages** (produksi) | Permintaan rute non-file dilayani `404.html` → menangkap URL asli & mengalihkan ke `/?/<path>&<query>#<hash>` → bootstrap `index.html` memulihkan URL persis via `history.replaceState` sebelum React dimuat | `404.html` + `index.html` |
-| **GitHub Pages** (root & `/BdpSukses/`) | Sama seperti di atas (termasuk deteksi otomatis subfolder repo) | `404.html` + `index.html` |
-| **Netlify / Vercel / Render** | Sama seperti di atas, tanpa perlu file konfigurasi khusus platform | `404.html` + `index.html` |
+| **Cloudflare Workers** (produksi) | `not_found_handling: "single-page-application"` menyajikan `index.html` langsung dengan status **200 OK** untuk semua rute non-file (tanpa perlu redirect), sementara file aset asli tetap dilayani apa adanya | `wrangler.jsonc` + `.assetsignore` |
+| **Cloudflare Pages / Netlify / Vercel** | Bila tanpa rewrite native, permintaan rute non-file dilayani `404.html` → menangkap URL asli & mengalihkan ke `/?/<path>&<query>#<hash>` → bootstrap `index.html` memulihkan URL persis via `history.replaceState` sebelum React dimuat | `404.html` + `index.html` |
+| **GitHub Pages** (root & `/BdpSukses/`) | Pemulihan via `404.html` + bootstrap `index.html` (termasuk deteksi otomatis subfolder repo) | `404.html` + `index.html` |
 | **Surge.sh** | Fallback SPA native status `200` via salinan `index.html` | `200.html` |
 | **Apache / cPanel** | `mod_rewrite` mengarahkan rute non-file ke `index.html` (status `200`), dengan `404.html` sebagai cadangan | `.htaccess` + `404.html` |
 
@@ -71,14 +84,14 @@ Selain itu:
 ### Catatan Deploy
 
 1. **Cloudflare Workers Builds** (hosting produksi saat ini, terhubung ke branch `main`):
-   - Cukup merge ke `main`. **Jangan menambahkan `_redirects` berisi `/* /index.html 200`**:
-     berbeda dengan Cloudflare Pages, Workers Static Assets mengevaluasi `_redirects`
-     *sebelum* pencocokan aset sehingga aturan tersebut ikut mencocokkan `/index.html`
-     dan ditolak saat upload dengan error `100324` (*Infinite loop detected*).
-   - (Opsional) Jika ingin deep-link langsung dilayani `200 index.html` tanpa lompatan
-     redirect `404.html`, aktifkan `assets.not_found_handling = "single-page-application"`
-     pada konfigurasi Worker di dashboard Cloudflare. Mekanisme `404.html` di repo ini
-     sudah berfungsi baik pada mode SPA maupun mode `404-page` bawaan.
+   - Cukup merge ke `main` — `wrangler.jsonc` di root repo otomatis dibaca oleh
+     `npx wrangler deploy` (kompatibel juga bila perintah dashboard masih menyertakan `--assets ./`).
+   - Field `routes` sengaja tidak ditulis di `wrangler.jsonc` agar custom domain / route yang
+     dipasang lewat dashboard tetap dipertahankan oleh Wrangler.
+   - **Jangan menambahkan `_redirects` berisi `/* /index.html 200`**: Workers Static Assets
+     mengevaluasi `_redirects` *sebelum* pencocokan aset sehingga aturan tersebut ikut
+     mencocokkan `/index.html` dan ditolak saat upload dengan error `100324` (*Infinite loop*).
+     SPA fallback sudah ditangani secara native oleh `not_found_handling`.
 2. **GitHub Pages**: aktifkan di *Settings → Pages → Deploy from a branch* (`main` / `(root)`).
    Nama repo terdeteksi otomatis dari `git remote get-url origin` dan ditulis ke
    `<meta name="bdp-repo">` oleh `scripts/sync-spa.mjs`.
