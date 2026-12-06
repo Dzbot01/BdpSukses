@@ -6,6 +6,7 @@
  *
  * Jalankan: node scripts/serve.mjs
  * Opsional: PORT=4173 HOST=0.0.0.0 node scripts/serve.mjs
+ * Simulasi subfolder: BASE_PATH=/BdpSukses PORT=4174 node scripts/serve.mjs
  */
 import { createServer } from 'node:http';
 import { createReadStream, existsSync, statSync } from 'node:fs';
@@ -15,6 +16,8 @@ import { fileURLToPath } from 'node:url';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT || 4173);
 const HOST = process.env.HOST || '0.0.0.0';
+const rawBasePath = (process.env.BASE_PATH || '').replace(/^\/+|\/+$/g, '');
+const BASE_PATH = rawBasePath ? `/${rawBasePath}` : '';
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -54,7 +57,23 @@ const server = createServer((req, res) => {
     return;
   }
 
-  let filePath = resolveSafePath(req.url || '/');
+  let requestUrl = req.url || '/';
+  if (BASE_PATH) {
+    const parsed = new URL(requestUrl, 'http://localhost');
+    if (parsed.pathname === BASE_PATH) {
+      res.writeHead(308, { Location: `${BASE_PATH}/${parsed.search}` });
+      res.end();
+      return;
+    }
+    if (!parsed.pathname.startsWith(`${BASE_PATH}/`)) {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('Not Found');
+      return;
+    }
+    requestUrl = `${parsed.pathname.slice(BASE_PATH.length) || '/'}${parsed.search}`;
+  }
+
+  let filePath = resolveSafePath(requestUrl);
   if (!filePath) {
     res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
     res.end('Bad Request');
@@ -116,5 +135,7 @@ const server = createServer((req, res) => {
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`[preview] BDP 2023-2026 berjalan di http://${HOST}:${PORT} (SPA fallback aktif)`);
+  console.log(
+    `[preview] BDP 2023-2026 berjalan di http://${HOST}:${PORT}${BASE_PATH || '/'} (SPA fallback aktif)`,
+  );
 });

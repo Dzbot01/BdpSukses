@@ -16,24 +16,30 @@ dan halaman detail artikel (`/artikel/:slug`) ke aplikasi BDP 2023-2026.
 
 - `src/artikel/articles.js` — seluruh konten artikel sebagai blok terstruktur (aman tanpa `dangerouslySetInnerHTML`; mendukung `**tebal**`, heading/daftar isi otomatis, langkah alur, timeline, tabel, callout, figure berkredit, dan sumber referensi).
 - `src/artikel/ArtikelApp.jsx` — komponen `ArtikelListPage` (pencarian + filter kategori + kartu utama/grid), `ArtikelDetailPage` (daftar isi dengan highlight aktif, salin tautan, artikel terkait, state slug tidak ditemukan), `ArticleImage` (fallback bermerek bila CDN gagal), dan `ArtikelNavIcon`.
-- `src/artikel/entry.jsx` — titik masuk bundel modul.
-- `assets/artikel.css` — stylesheet ter-namespace `.bdp-artikel` (dimuat dari `index.html`), termasuk penanda menu aktif `.bdp-nav-link-active`, dukungan `prefers-reduced-motion`, dan tata letak cetak.
-- `scripts/build-artikel.mjs` — kompilasi esbuild + integrasi idempoten ke `assets/index-B_CSv1h9.js`.
-- `scripts/test-artikel.mjs` — 18 uji regresi DOM end-to-end menggunakan jsdom terhadap bundle produksi.
-- `scripts/serve.mjs` — server preview statis lokal dengan SPA fallback.
+- `src/artikel/entry.jsx` — titik masuk bundel modul (mengekspor halaman Artikel + `NotFoundPage`).
+- `src/baseUrl.js` — helper `assetUrl()` agar gambar lokal `/assets/...` mengikuti base path deploy (`/` atau `/BdpSukses/`).
+- `src/NotFoundPage.jsx` — halaman 404 internal React Router (`<Route path="*">`).
+- `assets/artikel.css` — stylesheet ter-namespace `.bdp-artikel` & `.bdp-notfound` (dimuat dari `index.html`), termasuk penanda menu aktif `.bdp-nav-link-active`, dukungan `prefers-reduced-motion`, dan tata letak cetak.
+- `scripts/build.mjs` — titik masuk build utama (menjalankan `build-artikel.mjs`).
+- `scripts/build-artikel.mjs` — kompilasi esbuild + integrasi idempoten ke `assets/index-B_CSv1h9.js` (menu Artikel, rute Artikel, `<Route path="*">`, `BrowserRouter` `basename`, penanda menu aktif, serta pemanggilan `sync-spa.mjs`).
+- `scripts/sync-spa.mjs`, `scripts/spa-bootstrap.js`, `scripts/spa-404.js` — sinkronisasi bootstrap SPA, `404.html` redirect pemulih URL, `200.html`, `_redirects`, dan `vercel.json` (lihat [`README.md`](../../README.md)).
+- `scripts/test-artikel.mjs` — 18 uji regresi DOM end-to-end fitur Artikel menggunakan jsdom terhadap bundle produksi.
+- `scripts/test-routing.mjs` — 12 grup uji E2E refresh/deep-link di hosting rewrite & hosting statis 404 (root + subfolder `/BdpSukses/`), wildcard 404, anti-loop, dan idempotensi build.
+- `scripts/serve.mjs` — server preview statis lokal dengan SPA fallback (mendukung `BASE_PATH`).
 
 ## Cara Mengedit / Menambah Artikel
 
 1. Edit atau tambahkan objek artikel di `src/artikel/articles.js`. Setiap `{ type: 'heading', id: 'unik', text: '...' }` otomatis masuk ke **Daftar Isi**.
 2. Untuk styling/komponen, edit `src/artikel/ArtikelApp.jsx` dan/atau `assets/artikel.css`.
-3. Bangun ulang bundle:
+3. Bangun ulang bundle & konfigurasi SPA hosting:
    ```bash
-   node scripts/build-artikel.mjs
+   node scripts/build.mjs
    ```
 4. Jalankan pengujian (memerlukan `jsdom`):
    ```bash
    npm install --no-save jsdom@25
    node scripts/test-artikel.mjs
+   node scripts/test-routing.mjs
    ```
 5. Preview lokal:
    ```bash

@@ -8,16 +8,22 @@
  * `assets/index-B_CSv1h9.js` tanpa mengubah bagian bundle lainnya.
  *
  * Cara menjalankan:
- *   node scripts/build-artikel.mjs
+ *   node scripts/build.mjs   (atau langsung: node scripts/build-artikel.mjs)
  *
- * Jika nantinya source asli Vite dipulihkan, cukup impor `ArtikelListPage` dan
- * `ArtikelDetailPage` langsung ke router serta tambahkan item menu "Artikel".
+ * Selain modul Artikel, skrip ini juga memasang <Route path="*"> (NotFoundPage),
+ * meneruskan window.__BDP_BASENAME__ ke <BrowserRouter>, dan menyinkronkan
+ * berkas fallback hosting statis melalui scripts/sync-spa.mjs.
+ *
+ * Jika nantinya source asli Vite dipulihkan, cukup impor `ArtikelListPage`,
+ * `ArtikelDetailPage`, dan `NotFoundPage` langsung ke router, set `basename`
+ * pada `<BrowserRouter>`, serta tambahkan item menu "Artikel".
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { syncSpaFiles } from './sync-spa.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, '..');
@@ -35,6 +41,15 @@ const ROUTE_ANCHOR = 'A.jsx(mi,{path:"/ujikom-2026",element:A.jsx(xk,{})})';
 const ROUTE_ITEMS =
   ',A.jsx(mi,{path:"/artikel",element:A.jsx(__BDP_ARTIKEL__.ArtikelListPage,{})})' +
   ',A.jsx(mi,{path:"/artikel/:slug",element:A.jsx(__BDP_ARTIKEL__.ArtikelDetailPage,{})})';
+
+const NOT_FOUND_ROUTE_ANCHOR =
+  'A.jsx(mi,{path:"/artikel/:slug",element:A.jsx(__BDP_ARTIKEL__.ArtikelDetailPage,{})})';
+const NOT_FOUND_ROUTE_ITEM =
+  ',A.jsx(mi,{path:"*",element:A.jsx(__BDP_ARTIKEL__.NotFoundPage,{})})';
+
+const BROWSER_ROUTER_ANCHOR = 'A.jsx(cR,{children:A.jsxs(ZC,{children:[';
+const BROWSER_ROUTER_PATCHED =
+  'A.jsx(cR,{children:A.jsxs(ZC,{basename:(typeof window<"u"&&window.__BDP_BASENAME__||"/"),children:[';
 
 function replaceOnce(source, anchor, replacement, label) {
   const first = source.indexOf(anchor);
@@ -174,6 +189,26 @@ function main() {
     );
   }
 
+  // 3b. Tambahkan wildcard <Route path="*"> agar URL tak dikenal tidak mengosongkan <main>.
+  if (!bundle.includes(NOT_FOUND_ROUTE_ITEM.slice(1))) {
+    bundle = replaceOnce(
+      bundle,
+      NOT_FOUND_ROUTE_ANCHOR,
+      `${NOT_FOUND_ROUTE_ANCHOR}${NOT_FOUND_ROUTE_ITEM}`,
+      'Wildcard 404 route',
+    );
+  }
+
+  // 3c. Teruskan basename dari bootstrap SPA ke <BrowserRouter> (subfolder /BdpSukses/).
+  if (!bundle.includes('window.__BDP_BASENAME__')) {
+    bundle = replaceOnce(
+      bundle,
+      BROWSER_ROUTER_ANCHOR,
+      BROWSER_ROUTER_PATCHED,
+      'BrowserRouter basename',
+    );
+  }
+
   // 4. Penanda menu aktif pada sidebar (dibatasi ke segmen uR).
   const navStart = bundle.indexOf('uR=()=>{');
   const navEnd = bundle.indexOf('fR=()=>', navStart);
@@ -183,14 +218,17 @@ function main() {
   const navSegment = patchNavbarActiveState(bundle.slice(navStart, navEnd));
   bundle = bundle.slice(0, navStart) + navSegment + bundle.slice(navEnd);
 
-  // 5. Validasi sintaks penuh sebelum menimpa bundle asli.
+  // 5. Sinkronkan index.html, 200.html, 404.html, _redirects, vercel.json.
+  syncSpaFiles();
+
+  // 6. Validasi sintaks penuh sebelum menimpa bundle asli.
   assertValidJavaScript(bundle);
   writeFileSync(BUNDLE_PATH, bundle, 'utf8');
 
   const addedBytes = moduleCode.length;
   console.log(
-    `[build-artikel] Berhasil: modul Artikel (${(addedBytes / 1024).toFixed(1)} KB ter-minify) ` +
-      'terintegrasi ke assets/index-B_CSv1h9.js dan lolos validasi sintaks.',
+    `[build-artikel] Berhasil: modul Artikel & 404 (${(addedBytes / 1024).toFixed(1)} KB ter-minify) ` +
+      'terintegrasi ke assets/index-B_CSv1h9.js; konfigurasi SPA hosting tersinkron.',
   );
 }
 

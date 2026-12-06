@@ -1,77 +1,141 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>404 - Page Not Found</title>
-    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
-    <script src="https://unpkg.com/@lottiefiles/dotlottie-wc@0.9.10/dist/dotlottie-wc.js" type="module"></script>
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="bdp-repo" content="BdpSukses" />
+    <title>Mengalihkan... | BDP 2023-2026</title>
+    <script>
+      /* Redirect 404 -> SPA (untuk hosting statis yang menyajikan 404.html, mis. GitHub Pages).
+       * Menangkap path, query, dan hash asli lalu mengalihkannya ke <base>/?/<path>&<query>#<hash>
+       * agar index.html dapat memulihkannya via history.replaceState tanpa halaman hilang.
+       */
+      (function () {
+        'use strict';
+        var KNOWN_ROOT_SEGMENTS = [
+          'artikel',
+          'members',
+          'guru-produktif',
+          'history-walas',
+          'kata-kita',
+          'about',
+          'about-dev',
+          'memo',
+          'challenge-success',
+          'tanya-ai',
+          'more',
+          'globin-resto',
+          'ujikom-2026',
+        ];
+
+        var loc = window.location;
+        // Hindari loop bila pengguna memang membuka /404.html secara langsung.
+        var rawSegments = loc.pathname.split('/');
+        var segments = rawSegments.filter(Boolean);
+        if (segments.length && /^404\.html$/i.test(segments[segments.length - 1])) {
+          segments.pop();
+        }
+
+        var repoMeta = document.querySelector('meta[name="bdp-repo"]');
+        var repoName = repoMeta ? (repoMeta.getAttribute('content') || '').trim() : '';
+        var baseMeta = document.querySelector('meta[name="bdp-base"]');
+        var explicitBase = baseMeta ? (baseMeta.getAttribute('content') || '').trim() : '';
+
+        var baseSegCount = 0;
+        if (explicitBase) {
+          baseSegCount = explicitBase.split('/').filter(Boolean).length;
+        } else {
+          for (var i = 0; i < segments.length; i++) {
+            if (KNOWN_ROOT_SEGMENTS.indexOf(segments[i]) !== -1) {
+              baseSegCount = i;
+              break;
+            }
+          }
+          // Tidak ada segmen route yang dikenal (mis. URL 404 sungguhan):
+          // pada project site GitHub Pages, segmen pertama adalah nama repo.
+          if (baseSegCount === 0 && segments.length > 0) {
+            var isRepoSegment = repoName
+              ? segments[0] === repoName
+              : /(^|\.)github\.io$/i.test(loc.hostname);
+            if (isRepoSegment && KNOWN_ROOT_SEGMENTS.indexOf(segments[0]) === -1) {
+              baseSegCount = 1;
+            }
+          }
+        }
+
+        var base = '/' + segments.slice(0, baseSegCount).join('/');
+        if (base.slice(-1) !== '/') base += '/';
+        var appSegments = segments.slice(baseSegCount);
+        // Pertahankan trailing slash pada URL asli (mis. /artikel/).
+        var hasTrailingSlash = /\/$/.test(loc.pathname) && appSegments.length > 0;
+        var appPath = '/' + appSegments.join('/') + (hasTrailingSlash ? '/' : '');
+
+        var encodedPath = appPath.replace(/^\//, '').replace(/&/g, '~and~');
+        var encodedQuery = loc.search
+          ? '&' + loc.search.slice(1).replace(/&/g, '~and~')
+          : '';
+
+        // Pengaman anti-loop: bila index.html tidak ada di server (semua URL mengembalikan 404),
+        // hentikan pengalihan setelah 2 percobaan pada URL yang sama dalam 5 detik.
+        var target = base + '?/' + encodedPath + encodedQuery + loc.hash;
+        var guardKey = '__bdp_404_guard__';
+        try {
+          var previous = JSON.parse(window.sessionStorage.getItem(guardKey) || 'null');
+          var now = Date.now();
+          if (previous && previous.target === target && now - previous.time < 5000 && previous.count >= 2) {
+            return;
+          }
+          var count = previous && previous.target === target && now - previous.time < 5000 ? previous.count + 1 : 1;
+          window.sessionStorage.setItem(guardKey, JSON.stringify({ target: target, count: count, time: now }));
+        } catch (err) {
+          // sessionStorage dapat dinonaktifkan pada mode privat tertentu; lanjutkan tanpa guard.
+        }
+
+        window.location.replace(target);
+      })();
+    </script>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&display=swap');
-        
-        body {
-            font-family: 'Plus Jakarta Sans', sans-serif;
-        }
-
-        .glass-card {
-            background: rgba(255, 255, 255, 0.8);
-            backdrop-filter: blur(10px);
-            border: 1px solid rgba(255, 255, 255, 0.3);
-        }
-
-        .animate-float {
-            animation: float 6s ease-in-out infinite;
-        }
-
-        @keyframes float {
-            0% { transform: translateY(0px); }
-            50% { transform: translateY(-20px); }
-            100% { transform: translateY(0px); }
-        }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #f8fafc;
+        color: #0f172a;
+        font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+        text-align: center;
+        padding: 1.5rem;
+      }
+      .box {
+        max-width: 24rem;
+        padding: 2rem;
+        border: 3px solid #000;
+        border-radius: 1.25rem;
+        background: #fff;
+        box-shadow: 6px 6px 0 #000;
+      }
+      .spinner {
+        width: 2.25rem;
+        height: 2.25rem;
+        margin: 0 auto 1rem;
+        border: 4px solid #dbeafe;
+        border-top-color: #2563eb;
+        border-radius: 50%;
+        animation: spin 0.8s linear infinite;
+      }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+      a { color: #1d4ed8; font-weight: 700; }
     </style>
-</head>
-<body class="bg-slate-50 min-h-screen flex items-center justify-center p-6">
-    <!-- Background Decor -->
-    <div class="fixed top-0 left-0 w-full h-full -z-10 overflow-hidden">
-        <div class="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-blue-100 rounded-full blur-3xl opacity-50"></div>
-        <div class="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-purple-100 rounded-full blur-3xl opacity-50"></div>
-    </div>
-
-    <div class="max-w-md w-full text-center space-y-8">
-        <!-- Lottie Animation Container -->
-        <div class="flex justify-center animate-float">
-            <dotlottie-wc 
-                src="https://lottie.host/e736c45d-4d18-4812-bc4e-1e720ae38191/JaOAWnXOSY.lottie" 
-                style="width: 300px; height: 300px" 
-                autoplay 
-                loop>
-            </dotlottie-wc>
-        </div>
-
-        <!-- Text Content -->
-        <div class="space-y-4">
-            <h1 class="text-8xl font-black text-slate-900 tracking-tighter">404</h1>
-            <h2 class="text-2xl font-bold text-slate-800">Oops! Halaman tidak ditemukan</h2>
-            <p class="text-slate-500 leading-relaxed">
-                Halaman yang Anda cari mungkin telah dipindahkan, dihapus, atau tidak pernah ada. 
-                Mari kita bawa Anda kembali ke tempat yang aman.
-            </p>
-        </div>
-
-        <!-- Action Button -->
-        <div class="pt-4">
-            <a href="/" class="inline-flex items-center justify-center px-8 py-4 text-base font-semibold text-white transition-all duration-200 bg-blue-600 rounded-2xl hover:bg-blue-700 hover:shadow-lg hover:shadow-blue-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-600 active:scale-95">
-                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-                </svg>
-                Kembali ke Beranda
-            </a>
-        </div>
-
-        <!-- Footer Footer -->
-        <p class="text-sm text-slate-400 pt-8">
-            &copy; 2023 BDP Comunity. Seluruh hak cipta dilindungi.
-        </p>
-    </div>
-</body>
+  </head>
+  <body>
+    <main class="box">
+      <div class="spinner" aria-hidden="true"></div>
+      <p><strong>Mengarahkan kembali ke halaman BDP 2023-2026...</strong></p>
+      <noscript>
+        <p>JavaScript diperlukan untuk membuka halaman ini. <a href="/">Kembali ke Beranda</a>.</p>
+      </noscript>
+    </main>
+  </body>
 </html>
