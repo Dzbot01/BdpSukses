@@ -1,19 +1,21 @@
 #!/usr/bin/env node
 /**
- * Sinkronisasi konfigurasi routing SPA untuk semua jenis hosting statis:
+ * Sinkronisasi konfigurasi routing SPA universal untuk semua jenis hosting statis:
  *  - index.html : inline bootstrap (pemulihan URL dari 404 + <base> dinamis) & aset relatif
  *  - 200.html   : salinan index.html (Surge.sh / static host berbasis 200.html)
- *  - 404.html   : redirect pintar ke SPA (GitHub Pages & static host berbasis 404.html)
- *  - _redirects : Netlify / Cloudflare Pages / Cloudflare Workers / Render
+ *  - 404.html   : redirect pintar ke SPA (Cloudflare Workers/Pages, GitHub Pages, Netlify, Vercel)
  *
- * Catatan: vercel.json sengaja TIDAK dibuat karena build Cloudflare Pages/Workers gagal
- * bila vercel.json (rewrites) hadir bersamaan dengan _redirects. Di Vercel tanpa
- * vercel.json, deep-link tetap pulih otomatis melalui fallback 404.html.
+ * PENTING — jangan membuat _redirects berisi `/* /index.html 200` di repo ini:
+ * Cloudflare Workers Static Assets mengevaluasi _redirects SEBELUM pencocokan aset,
+ * sehingga aturan tersebut ikut mencocokkan /index.html dan DITOLAK saat upload dengan
+ * error `Invalid _redirects configuration: Infinite loop detected` (code: 100324).
+ * Mekanisme 404.html + bootstrap index.html di bawah sudah memulihkan semua deep-link
+ * secara universal tanpa file konfigurasi khusus platform.
  *
  * Idempoten — aman dijalankan berulang kali.
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -151,14 +153,6 @@ ${notFoundRedirectSource
 </html>
 `;
   writeFileSync(join(ROOT, '404.html'), notFoundRedirectHtml, 'utf8');
-
-  // 5. Konfigurasi rewrite native Netlify / Cloudflare Pages / Cloudflare Workers / Render.
-  //    Jangan menambahkan vercel.json di repo yang sama: build Cloudflare gagal bila
-  //    vercel.json (rewrites) dan _redirects sama-sama ada.
-  const redirectsPath = join(ROOT, '_redirects');
-  if (!existsSync(redirectsPath)) {
-    writeFileSync(redirectsPath, '/* /index.html 200\n', 'utf8');
-  }
 
   return { repoName };
 }

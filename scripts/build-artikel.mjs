@@ -218,7 +218,7 @@ function main() {
   const navSegment = patchNavbarActiveState(bundle.slice(navStart, navEnd));
   bundle = bundle.slice(0, navStart) + navSegment + bundle.slice(navEnd);
 
-  // 5. Sinkronkan index.html, 200.html, 404.html, _redirects.
+  // 5. Sinkronkan index.html, 200.html, dan 404.html.
   syncSpaFiles();
 
   // 6. Validasi sintaks penuh sebelum menimpa bundle asli.

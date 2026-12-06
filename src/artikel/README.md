@@ -22,7 +22,7 @@ dan halaman detail artikel (`/artikel/:slug`) ke aplikasi BDP 2023-2026.
 - `assets/artikel.css` — stylesheet ter-namespace `.bdp-artikel` & `.bdp-notfound` (dimuat dari `index.html`), termasuk penanda menu aktif `.bdp-nav-link-active`, dukungan `prefers-reduced-motion`, dan tata letak cetak.
 - `scripts/build.mjs` — titik masuk build utama (menjalankan `build-artikel.mjs`).
 - `scripts/build-artikel.mjs` — kompilasi esbuild + integrasi idempoten ke `assets/index-B_CSv1h9.js` (menu Artikel, rute Artikel, `<Route path="*">`, `BrowserRouter` `basename`, penanda menu aktif, serta pemanggilan `sync-spa.mjs`).
-- `scripts/sync-spa.mjs`, `scripts/spa-bootstrap.js`, `scripts/spa-404.js` — sinkronisasi bootstrap SPA, `404.html` redirect pemulih URL, `200.html`, dan `_redirects` (lihat [`README.md`](../../README.md)).
+- `scripts/sync-spa.mjs`, `scripts/spa-bootstrap.js`, `scripts/spa-404.js` — sinkronisasi bootstrap SPA, `404.html` redirect pemulih URL universal (Cloudflare Workers/Pages, GitHub Pages, Netlify, Vercel), dan `200.html` (Surge) — lihat [`README.md`](../../README.md).
 - `scripts/test-artikel.mjs` — 18 uji regresi DOM end-to-end fitur Artikel menggunakan jsdom terhadap bundle produksi.
 - `scripts/test-routing.mjs` — 12 grup uji E2E refresh/deep-link di hosting rewrite & hosting statis 404 (root + subfolder `/BdpSukses/`), wildcard 404, anti-loop, dan idempotensi build.
 - `scripts/serve.mjs` — server preview statis lokal dengan SPA fallback (mendukung `BASE_PATH`).
