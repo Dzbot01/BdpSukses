@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>404 - Page Not Found</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <script src="https://unpkg.com/@lottiefiles/dotlottie-wc@0.9.10/dist/dotlottie-wc.js" type="module"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&display=swap');
+        
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.8);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .animate-float {
+            animation: float 6s ease-in-out infinite;
+        }
+
+        @keyframes float {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-20px); }
+            100% { transform: translateY(0px); }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen flex items-center justify-center p-6">
+    <!-- Background Decor -->
+    <div class="fixed top-0 left-0 w-full h-full -z-10 overflow-hidden">
+        <div class="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-blue-100 rounded-full blur-3xl opacity-50"></div>
+        <div class="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-purple-100 rounded-full blur-3xl opacity-50"></div>
+    </div>
+
+    <div class="max-w-md w-full text-center space-y-8">
+        <!-- Lottie Animation Container -->
+        <div class="flex justify-center animate-float">
+            <dotlottie-wc 
+                src="https://lottie.host/e736c45d-4d18-4812-bc4e-1e720ae38191/JaOAWnXOSY.lottie" 
+                style="width: 300px; height: 300px" 
+                autoplay 
+                loop>
+            </dotlottie-wc>
+        </div>
+
+        <!-- Text Content -->
+        <div class="space-y-4">
+            <h1 class="text-8xl font-black text-slate-900 tracking-tighter">404</h1>
+            <h2 class="text-2xl font-bold text-slate-800">Oops! Halaman tidak ditemukan</h2>
+            <p class="text-slate-500 leading-relaxed">
+                Halaman yang Anda cari mungkin telah dipindahkan, dihapus, atau tidak pernah ada. 
+                Mari kita bawa Anda kembali ke tempat yang aman.
+            </p>
+        </div>
+
+        <!-- Action Button -->
+        <div class="pt-4">
+            <a href="/" class="inline-flex items-center justify-center px-8 py-4 text-base font-semibold text-white transition-all duration-200 bg-blue-600 rounded-2xl hover:bg-blue-700 hover:shadow-lg hover:shadow-blue-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-600 active:scale-95">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+                </svg>
+                Kembali ke Beranda
+            </a>
+        </div>
+
+        <!-- Footer Footer -->
+        <p class="text-sm text-slate-400 pt-8">
+            &copy; 2023 BDP Comunity. Seluruh hak cipta dilindungi.
+        </p>
+    </div>
+</body>
+</html>
