@@ -579,14 +579,17 @@ try {
   // =====================================================================
   {
     assert.equal(readFileSync(join(ROOT, '200.html'), 'utf8'), indexHtml, '200.html harus identik dengan index.html');
-    assert.match(readFileSync(join(ROOT, '_redirects'), 'utf8'), /\/\*\s+\/index\.html\s+200/);
-    const vercel = JSON.parse(readFileSync(join(ROOT, 'vercel.json'), 'utf8'));
-    assert.deepEqual(vercel.rewrites, [{ source: '/(.*)', destination: '/index.html' }]);
+    assert.equal(readFileSync(join(ROOT, '_redirects'), 'utf8').trim(), '/* /index.html 200');
+    assert.equal(
+      existsSync(join(ROOT, 'vercel.json')),
+      false,
+      'vercel.json tidak boleh hadir bersamaan dengan _redirects (membuat build Cloudflare gagal)',
+    );
     const htaccess = readFileSync(join(ROOT, '.htaccess'), 'utf8');
     assert.match(htaccess, /RewriteCond %\{REQUEST_FILENAME\} !-f/);
     assert.match(htaccess, /RewriteRule \. index\.html \[L\]/);
     assert.doesNotMatch(indexHtml, /(?:src|href)="\/assets\//, 'index.html tidak boleh memakai path /assets/ absolut');
-    pass('Berkas hosting valid: 200.html, _redirects (Netlify/Cloudflare), vercel.json, .htaccess & aset relatif');
+    pass('Berkas hosting valid: 200.html, _redirects (Netlify/Cloudflare), .htaccess & aset relatif (tanpa konflik vercel.json)');
 
     const watched = ['assets/index-B_CSv1h9.js', 'index.html', '200.html', '404.html'];
     const before = Object.fromEntries(watched.map((f) => [f, hashFile(f)]));

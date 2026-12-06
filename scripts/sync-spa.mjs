@@ -4,8 +4,11 @@
  *  - index.html : inline bootstrap (pemulihan URL dari 404 + <base> dinamis) & aset relatif
  *  - 200.html   : salinan index.html (Surge.sh / static host berbasis 200.html)
  *  - 404.html   : redirect pintar ke SPA (GitHub Pages & static host berbasis 404.html)
- *  - _redirects : Netlify / Cloudflare Pages / Render
- *  - vercel.json: Vercel
+ *  - _redirects : Netlify / Cloudflare Pages / Cloudflare Workers / Render
+ *
+ * Catatan: vercel.json sengaja TIDAK dibuat karena build Cloudflare Pages/Workers gagal
+ * bila vercel.json (rewrites) hadir bersamaan dengan _redirects. Di Vercel tanpa
+ * vercel.json, deep-link tetap pulih otomatis melalui fallback 404.html.
  *
  * Idempoten — aman dijalankan berulang kali.
  */
@@ -149,23 +152,12 @@ ${notFoundRedirectSource
 `;
   writeFileSync(join(ROOT, '404.html'), notFoundRedirectHtml, 'utf8');
 
-  // 5. Konfigurasi rewrite native Netlify / Cloudflare Pages / Render & Vercel.
+  // 5. Konfigurasi rewrite native Netlify / Cloudflare Pages / Cloudflare Workers / Render.
+  //    Jangan menambahkan vercel.json di repo yang sama: build Cloudflare gagal bila
+  //    vercel.json (rewrites) dan _redirects sama-sama ada.
   const redirectsPath = join(ROOT, '_redirects');
   if (!existsSync(redirectsPath)) {
-    writeFileSync(redirectsPath, '/*    /index.html   200\n', 'utf8');
-  }
-
-  const vercelPath = join(ROOT, 'vercel.json');
-  if (!existsSync(vercelPath)) {
-    writeFileSync(
-      vercelPath,
-      `${JSON.stringify(
-        { rewrites: [{ source: '/(.*)', destination: '/index.html' }] },
-        null,
-        2,
-      )}\n`,
-      'utf8',
-    );
+    writeFileSync(redirectsPath, '/* /index.html 200\n', 'utf8');
   }
 
   return { repoName };

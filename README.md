@@ -24,7 +24,7 @@ BASE_PATH=/BdpSukses PORT=4174 node scripts/serve.mjs
 
 ```bash
 # Kompilasi src/ (Artikel + NotFoundPage), patch BrowserRouter (basename + route "*"),
-# dan sinkronkan index.html, 200.html, 404.html, _redirects, vercel.json.
+# dan sinkronkan index.html, 200.html, 404.html, _redirects.
 node scripts/build.mjs
 
 # Pengujian DOM end-to-end (memerlukan jsdom@25)
@@ -49,8 +49,8 @@ Solusi berlapis yang kini tersedia:
 
 | Hosting | Mekanisme | Berkas |
 | --- | --- | --- |
-| **Netlify / Cloudflare Pages / Render** | Rewrite native semua rute ke `index.html` dengan status `200` | `_redirects` |
-| **Vercel** | Rewrite native semua rute ke `index.html` | `vercel.json` |
+| **Cloudflare Workers / Pages, Netlify, Render** | Rewrite native semua rute ke `index.html` dengan status `200` | `_redirects` |
+| **Vercel** | Deep-link dilayani `404.html` lalu URL dipulihkan otomatis oleh bootstrap `index.html` (`vercel.json` sengaja tidak disertakan agar tidak konflik dengan `_redirects` saat build Cloudflare) | `404.html` + `index.html` |
 | **Surge.sh** | Fallback SPA otomatis via salinan `index.html` | `200.html` |
 | **GitHub Pages** (root & `/BdpSukses/`) | `404.html` menangkap URL asli → mengalihkan ke `<base>/?/<path>&<query>#<hash>` → bootstrap di `index.html` memulihkan URL persis dengan `history.replaceState` sebelum React dimuat | `404.html` + inline bootstrap di `index.html` |
 | **Apache / cPanel** | `mod_rewrite` mengarahkan rute non-file ke `index.html` | `.htaccess` |
@@ -69,14 +69,18 @@ Selain itu:
 
 ### Catatan Deploy
 
-1. **GitHub Pages**: aktifkan di *Settings → Pages → Deploy from a branch* (`main` / `(root)`).
+1. **Cloudflare Workers Builds** (hosting produksi saat ini, terhubung ke branch `main`):
+   cukup push/merge ke `main` — `_redirects` (`/* /index.html 200`) menangani SPA fallback
+   dan `404.html` menjadi cadangan otomatis. **Jangan menambahkan `vercel.json`** ke repo ini
+   karena build Cloudflare akan gagal jika `vercel.json` (rewrites) dan `_redirects` ada bersamaan.
+2. **GitHub Pages**: aktifkan di *Settings → Pages → Deploy from a branch* (`main` / `(root)`).
    Nama repo terdeteksi otomatis dari `git remote get-url origin` dan ditulis ke
    `<meta name="bdp-repo">` oleh `scripts/sync-spa.mjs`.
-2. **Subfolder kustom di luar `*.github.io`**: tambahkan
+3. **Subfolder kustom di luar `*.github.io`**: tambahkan
    `<meta name="bdp-base" content="/nama-subfolder/">` tepat di atas komentar
    `<!-- spa-bootstrap:start -->` pada `index.html` dan di `<head>` `404.html` (atau set di
    `scripts/sync-spa.mjs` lalu jalankan `node scripts/build.mjs`).
-3. **Apache/cPanel**: pastikan `mod_rewrite` aktif dan direktori situs mengizinkan override
+4. **Apache/cPanel**: pastikan `mod_rewrite` aktif dan direktori situs mengizinkan override
    (`AllowOverride All` atau minimal `FileInfo`). Jika dipasang di subfolder Apache tanpa rewrite,
    `ErrorDocument`/`404.html` tetap memulihkan rute lewat mekanisme redirect di atas.
 
