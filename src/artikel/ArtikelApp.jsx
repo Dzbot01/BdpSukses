@@ -18,6 +18,7 @@ import {
   getArtikelBySlug,
   getRelatedArtikel,
 } from './articles.js';
+import { assetUrl } from '../baseUrl.js';
 
 const { useState, useEffect, useMemo, useRef } = j;
 const motion = wt;
@@ -187,7 +188,7 @@ export function ArticleImage({
       </div>
       {status !== 'error' && (
         <img
-          src={src}
+          src={assetUrl(src)}
           alt={alt}
           loading={eager ? 'eager' : 'lazy'}
           decoding="async"
@@ -612,7 +613,7 @@ function ArticleBlock({ block }) {
 }
 
 export function ArtikelDetailPage() {
-  const { pathname } = Ca();
+  const { pathname, hash } = Ca();
   const rawSlug = pathname.replace(/^\/artikel\/?/, '').split('/')[0];
   let slug = rawSlug;
   try {
@@ -670,6 +671,20 @@ export function ArtikelDetailPage() {
     });
     return () => observer.disconnect();
   }, [article, headings]);
+
+  // Saat user me-refresh deep-link dengan #anchor (mis. /artikel/slug#alur-pelaksanaan-pkl),
+  // browser mencoba scroll sebelum React selesai merender. Gulir ke heading setelah konten siap.
+  useEffect(() => {
+    if (!article || !hash) return undefined;
+    const targetId = hash.slice(1);
+    const raf = requestAnimationFrame(() => {
+      const el = document.getElementById(targetId);
+      if (el && typeof el.scrollIntoView === 'function') {
+        el.scrollIntoView({ block: 'start' });
+      }
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [article, hash]);
 
   const handleCopyLink = async () => {
     if (typeof window === 'undefined') return;

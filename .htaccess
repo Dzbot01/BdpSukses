@@ -1,10 +1,16 @@
 ErrorDocument 404 /404.html
+
 <IfModule mod_rewrite.c>
   RewriteEngine On
   RewriteBase /
-  RewriteRule ^index\.html$ - [L]
+
+  # Jangan menimpa dokumen SPA fallback itu sendiri.
+  RewriteRule ^(?:index|404|200)\.html$ - [L]
+
+  # Sajikan file & direktori fisik apa adanya (JS/CSS/gambar/audio/video).
+  # Selain itu, arahkan semua rute React Router ke index.html agar refresh tidak 404.
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteCond %{REQUEST_FILENAME} !-d
   RewriteCond %{REQUEST_FILENAME} !-y
-  RewriteRule . /index.html [L]
+  RewriteRule . index.html [L]
 </IfModule>

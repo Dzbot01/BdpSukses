@@ -2,7 +2,7 @@
 /**
  * Uji regresi DOM end-to-end untuk fitur Artikel (menjalankan bundle produksi asli).
  *
- * Prasyarat: jalankan `node scripts/build-artikel.mjs` terlebih dahulu, dan
+ * Prasyarat: jalankan `node scripts/build.mjs` terlebih dahulu, dan
  * sediakan jsdom (`npm install --no-save jsdom@25`).
  * Jalankan: node scripts/test-artikel.mjs
  */
@@ -91,6 +91,11 @@ function createApp(pathname) {
         errors.push(`[unhandledrejection @ ${pathname}] ${e.reason?.stack || e.reason}`));
     },
   });
+  // Jalankan skrip inline di <head> (bootstrap SPA) sebelum mengeksekusi bundle,
+  // meniru urutan eksekusi browser sungguhan (jsdom tidak menjalankan type="module").
+  for (const match of html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)) {
+    dom.window.eval(match[1]);
+  }
   dom.window.eval(bundle);
   return dom;
 }

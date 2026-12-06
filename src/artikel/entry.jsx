@@ -3,3 +3,4 @@ export {
   ArtikelDetailPage,
   ArtikelNavIcon,
 } from './ArtikelApp.jsx';
+export { NotFoundPage } from '../NotFoundPage.jsx';
