@@ -1,0 +1,14 @@
+# File/folder non-publik yang tidak boleh diunggah ke Cloudflare Workers Static Assets.
+/.git/**
+/.wrangler/**
+/node_modules/**
+/scripts/**
+/src/**
+/.htaccess
+/.assetsignore
+/.gitignore
+/README.md
+/wrangler.jsonc
+/wrangler.toml
+/package.json
+/package-lock.json
