@@ -70,6 +70,9 @@ try {
     '/artikel/mengenal-pt-toserba-yogya-tempat-pkl-pemasaran?utm=smoke#profil-singkat',
     '/members',
     '/ujikom-2026',
+    '/admin/pengaturan',
+    '/admin/buat-artikel',
+    '/admin/users',
     '/rute-tidak-dikenal',
   ];
   for (const path of deepLinks) {
@@ -85,6 +88,7 @@ try {
   const assets = [
     ['/assets/index-B_CSv1h9.js', /javascript/],
     ['/assets/artikel.css', /text\/css/],
+    ['/assets/portal.css', /text\/css/],
     ['/assets/artikel/yogya-cimanggu-avenue.jpg', /image\/jpeg/],
     ['/favicon.png', /image\/png/],
   ];
@@ -94,9 +98,9 @@ try {
     assert.match(res.headers.get('content-type') || '', mime, `MIME sesuai untuk ${path}`);
     await res.arrayBuffer();
   }
-  console.log('✓ Aset JS/CSS/JPG/PNG tersaji 200 dengan MIME benar');
+  console.log('✓ Aset JS/CSS (artikel & portal)/JPG/PNG tersaji 200 dengan MIME benar');
 
-  for (const path of ['/.git/config', '/scripts/build.mjs', '/src/artikel/articles.js', '/.htaccess', '/wrangler.jsonc']) {
+  for (const path of ['/.git/config', '/scripts/build.mjs', '/src/artikel/articles.js', '/worker/index.js', '/supabase/seed.sql', '/.dev.vars', '/.dev.vars.example', '/.htaccess', '/wrangler.jsonc']) {
     const res = await fetch(`${BASE}${path}`, { headers: { 'Sec-Fetch-Mode': 'no-cors' } });
     const body = await res.text();
     assert.ok(
@@ -104,7 +108,28 @@ try {
       `File non-publik tidak boleh bocor sebagai file mentah: ${path}`,
     );
   }
-  console.log('✓ .assetsignore efektif: .git, scripts/, src/, .htaccess & wrangler.jsonc tidak bocor');
+  console.log('✓ .assetsignore efektif: .git, scripts/, src/, worker/, supabase/, .dev.vars & konfigurasi tidak bocor');
+
+  // API Worker aktif & aman
+  const health = await (await fetch(`${BASE}/api/health`)).json();
+  assert.equal(health.ok, true);
+  assert.equal(health.worker, 'bdpsukses');
+
+  const cfgRes = await fetch(`${BASE}/api/config`);
+  const cfgText = await cfgRes.text();
+  assert.equal(cfgRes.status, 200);
+  assert.ok(!cfgText.includes('sb_publishable_') && !cfgText.includes('sb_secret_'), 'Tidak ada key Supabase di respons /api/config');
+
+  const me = await (await fetch(`${BASE}/api/auth/me`)).json();
+  assert.equal(me.user, null);
+
+  const forbiddenWrite = await fetch(`${BASE}/api/articles`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title: 'Uji', contentHtml: '<p>Uji</p>' }),
+  });
+  assert.equal(forbiddenWrite.status, 401, 'Menulis artikel tanpa sesi harus ditolak 401');
+  console.log('✓ API Worker (/api/health, /api/config tanpa key, /api/auth/me) aktif & tulis artikel tanpa login ditolak 401');
   console.log('\nSmoke test Cloudflare Workers (workerd) LULUS.');
   stopChild(child);
   await sleep(300);

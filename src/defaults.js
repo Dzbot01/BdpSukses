@@ -1,0 +1,27 @@
+export const PRIMARY_ADMIN_EMAIL = 'servindo342@gmail.com';
+
+export const DEFAULT_SITE_CONFIG = {
+  configured: false,
+  music: {
+    title: 'Lagu Latar BDP 2023-2026',
+    url: 'https://www.image2url.com/r2/default/audio/1777913496649-4bad056a-ef8f-4d51-bfa5-c4d3492fb78b.mp3',
+  },
+  ai_modal: {
+    title: 'Tanya AI',
+    assistantName: 'BDP Assistant',
+    greeting:
+      'Halo! Aku adalah AI Asisten BDP 2023-2026. Ada yang bisa aku bantu? Kamu bisa menanyakan sesuatu seperti berapa total member disini? Hingga hal kecil Seperti Siapa nama Ibu kantin disana',
+    placeholder: 'Tulis pesan...',
+    accentColor: '#2563eb',
+    avatarUrl: 'https://cdn.phototourl.com/free/2026-04-23-7c5b3087-d424-412c-83d9-43f7388cabf9.jpg',
+    systemPrompt: '',
+    endpoint: 'https://api.siputzx.my.id/api/ai/glm47flash',
+    temperature: 0.7,
+    quickPrompts: [
+      'Berapa total member BDP 2023-2026?',
+      'Siapa saja guru produktif BDP?',
+      'Apa saja tempat PKL jurusan BDP?',
+    ],
+  },
+  assets: {},
+};

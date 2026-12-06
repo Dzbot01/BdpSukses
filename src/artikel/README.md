@@ -14,20 +14,32 @@ dan halaman detail artikel (`/artikel/:slug`) ke aplikasi BDP 2023-2026.
 
 ## Struktur File
 
-- `src/artikel/articles.js` — seluruh konten artikel sebagai blok terstruktur (aman tanpa `dangerouslySetInnerHTML`; mendukung `**tebal**`, heading/daftar isi otomatis, langkah alur, timeline, tabel, callout, figure berkredit, dan sumber referensi).
-- `src/artikel/ArtikelApp.jsx` — komponen `ArtikelListPage` (pencarian + filter kategori + kartu utama/grid), `ArtikelDetailPage` (daftar isi dengan highlight aktif, salin tautan, artikel terkait, state slug tidak ditemukan), `ArticleImage` (fallback bermerek bila CDN gagal), dan `ArtikelNavIcon`.
-- `src/artikel/entry.jsx` — titik masuk bundel modul (mengekspor halaman Artikel + `NotFoundPage`).
+- `src/artikel/articles.js` — 4 artikel bawaan (fallback offline) sebagai blok terstruktur (aman tanpa `dangerouslySetInnerHTML`; mendukung `**tebal**`, heading/daftar isi otomatis, langkah alur, timeline, tabel, callout, figure berkredit, dan sumber referensi).
+- `src/artikel/useArticles.js` — menggabungkan artikel bawaan dengan artikel terpublikasi dari `/api/articles` (Supabase); artikel bawaan yang diarsipkan admin otomatis disembunyikan.
+- `src/artikel/ArtikelApp.jsx` — komponen bergaya **editorial profesional tanpa card & tanpa label pada thumbnail**:
+  - `ArtikelListPage`: artikel utama + daftar editorial, filter kategori, dan **Daftar Isi / Navigasi Artikel** di kolom samping (pengganti modal pencarian lama).
+  - `ArtikelDetailPage`: thumbnail penuh bersih tanpa badge, daftar isi dengan highlight aktif, salin tautan, artikel terkait, dan state slug tidak ditemukan.
+  - `ArticleImage`: fallback bermerek bila CDN gagal, terhubung ke `useAssetUrl()` agar bisa diganti admin.
+- `src/artikel/entry.jsx` — titik masuk bundel modul (mengekspor halaman Artikel, Admin Panel, Auth, `TanyaAiPage`, `PortalProvider`, & `NotFoundPage`).
+- `src/admin/*`, `src/auth/*`, `src/store.jsx`, `src/api.js`, `src/mediaInterceptor.js` — modul CMS, Google OAuth, dan override media global (lihat [`README.md`](../../README.md)).
 - `src/baseUrl.js` — helper `assetUrl()` agar gambar lokal `/assets/...` mengikuti base path deploy (`/` atau `/BdpSukses/`).
 - `src/NotFoundPage.jsx` — halaman 404 internal React Router (`<Route path="*">`).
-- `assets/artikel.css` — stylesheet ter-namespace `.bdp-artikel` & `.bdp-notfound` (dimuat dari `index.html`), termasuk penanda menu aktif `.bdp-nav-link-active`, dukungan `prefers-reduced-motion`, dan tata letak cetak.
+- `assets/artikel.css` — stylesheet editorial `.bdp-ed-*` & `.bdp-notfound` (dimuat dari `index.html`), dukungan `prefers-reduced-motion`, dan tata letak cetak; `assets/portal.css` — gaya modal login, Admin Panel, WYSIWYG, & Tanya AI.
 - `scripts/build.mjs` — titik masuk build utama (menjalankan `build-artikel.mjs`).
-- `scripts/build-artikel.mjs` — kompilasi esbuild + integrasi idempoten ke `assets/index-B_CSv1h9.js` (menu Artikel, rute Artikel, `<Route path="*">`, `BrowserRouter` `basename`, penanda menu aktif, serta pemanggilan `sync-spa.mjs`).
-- `scripts/sync-spa.mjs`, `scripts/spa-bootstrap.js`, `scripts/spa-404.js` — sinkronisasi bootstrap SPA, `404.html` redirect pemulih URL universal (Cloudflare Workers/Pages, GitHub Pages, Netlify, Vercel), dan `200.html` (Surge) — lihat [`README.md`](../../README.md).
-- `scripts/test-artikel.mjs` — 18 uji regresi DOM end-to-end fitur Artikel menggunakan jsdom terhadap bundle produksi.
+- `scripts/build-artikel.mjs` — kompilasi esbuild + integrasi idempoten ke `assets/index-B_CSv1h9.js` (injeksi `PortalProvider` + `mediaInterceptor`, header `HeaderAuth`, menu Artikel & `AdminNavItems`, rute Artikel & `/admin/*`, `TanyaAiPage`, penggantian interval reset lagu dengan event `bdp:music-changed`, `<Route path="*">`, `BrowserRouter` `basename`, serta pemanggilan `sync-spa.mjs`).
+- `scripts/sync-spa.mjs`, `scripts/spa-bootstrap.js`, `scripts/spa-404.js` — sinkronisasi bootstrap SPA, `404.html` redirect pemulih URL universal, dan `200.html` (Surge).
+- `scripts/test-artikel.mjs` — 23 skenario regresi DOM end-to-end (Artikel editorial, modal Masuk Google, Admin Panel 99 slot, WYSIWYG, Data User, live override media/musik/AI) terhadap bundle produksi.
+- `scripts/test-worker.mjs` & `scripts/smoke-worker.mjs` — pengujian API Worker (mock Supabase) dan smoke test runtime `workerd` asli.
 - `scripts/test-routing.mjs` — 12 grup uji E2E refresh/deep-link di hosting rewrite & hosting statis 404 (root + subfolder `/BdpSukses/`), wildcard 404, anti-loop, dan idempotensi build.
 - `scripts/serve.mjs` — server preview statis lokal dengan SPA fallback (mendukung `BASE_PATH`).
 
 ## Cara Mengedit / Menambah Artikel
+
+**Lewat Admin Panel (tanpa coding):** masuk dengan akun admin → **Buat Artikel** (`/admin/artikel`),
+tulis dengan editor WYSIWYG ala Word, unggah thumbnail, lalu terbitkan. Heading H2/H3 otomatis
+masuk ke **Daftar Isi**.
+
+**Lewat kode (artikel bawaan):**
 
 1. Edit atau tambahkan objek artikel di `src/artikel/articles.js`. Setiap `{ type: 'heading', id: 'unik', text: '...' }` otomatis masuk ke **Daftar Isi**.
 2. Untuk styling/komponen, edit `src/artikel/ArtikelApp.jsx` dan/atau `assets/artikel.css`.

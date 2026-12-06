@@ -1,0 +1,9 @@
+# Salin file ini menjadi `.dev.vars` untuk menjalankan `npx wrangler dev` secara lokal.
+# JANGAN PERNAH commit `.dev.vars`. Di produksi, set lewat Cloudflare Secrets:
+#   npx wrangler secret put SUPABASE_URL
+#   npx wrangler secret put SUPABASE_PUBLISHABLE_KEY
+#   npx wrangler secret put SUPABASE_SECRET_KEY
+SUPABASE_URL=https://bsfiluespnzvrsdzkipj.supabase.co
+SUPABASE_PUBLISHABLE_KEY=isi_publishable_key_dari_supabase_dashboard
+SUPABASE_SECRET_KEY=opsional_secret_key_untuk_operasi_admin_server
+ADMIN_EMAIL=servindo342@gmail.com

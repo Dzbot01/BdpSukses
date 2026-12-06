@@ -47,9 +47,32 @@ const NOT_FOUND_ROUTE_ANCHOR =
 const NOT_FOUND_ROUTE_ITEM =
   ',A.jsx(mi,{path:"*",element:A.jsx(__BDP_ARTIKEL__.NotFoundPage,{})})';
 
+const ADMIN_ROUTE_ITEMS =
+  ',A.jsx(mi,{path:"/admin",element:A.jsx(__BDP_ARTIKEL__.PengaturanPage,{})})' +
+  ',A.jsx(mi,{path:"/admin/pengaturan",element:A.jsx(__BDP_ARTIKEL__.PengaturanPage,{})})' +
+  ',A.jsx(mi,{path:"/admin/buat-artikel",element:A.jsx(__BDP_ARTIKEL__.ArticleEditorPage,{})})' +
+  ',A.jsx(mi,{path:"/admin/buat-artikel/:slug",element:A.jsx(__BDP_ARTIKEL__.ArticleEditorPage,{})})' +
+  ',A.jsx(mi,{path:"/admin/users",element:A.jsx(__BDP_ARTIKEL__.UsersPage,{})})';
+
 const BROWSER_ROUTER_ANCHOR = 'A.jsx(cR,{children:A.jsxs(ZC,{children:[';
 const BROWSER_ROUTER_PATCHED =
-  'A.jsx(cR,{children:A.jsxs(ZC,{basename:(typeof window<"u"&&window.__BDP_BASENAME__||"/"),children:[';
+  'A.jsx(cR,{children:A.jsx(__BDP_ARTIKEL__.PortalProvider,{children:A.jsxs(ZC,{basename:(typeof window<"u"&&window.__BDP_BASENAME__||"/"),children:[';
+
+const AUDIO_ORIGINAL =
+  'cR=({children:t})=>{const[e,n]=j.useState(!1),[a,r]=j.useState("https://www.image2url.com/r2/default/audio/1776991240001-5205bfda-73bf-499f-bb22-6c6abaceb2c3.mp3"),l=j.useRef(null);' +
+  'j.useEffect(()=>{const h=new Date("May 5, 2026 13:00:00").getTime(),d="https://www.image2url.com/r2/default/audio/1777913496649-4bad056a-ef8f-4d51-bfa5-c4d3492fb78b.mp3",' +
+  'm=()=>{Date.now()>=h&&a!==d&&(r(d),l.current&&(l.current.load(),e&&l.current.play().catch(()=>{})))},g=setInterval(m,1e3);return m(),()=>clearInterval(g)},[a,e]);';
+const AUDIO_PATCHED =
+  'cR=({children:t})=>{const[e,n]=j.useState(!1),[a,r]=j.useState(()=>typeof window<"u"&&window.__BDP_MUSIC_URL__||"https://www.image2url.com/r2/default/audio/1777913496649-4bad056a-ef8f-4d51-bfa5-c4d3492fb78b.mp3"),l=j.useRef(null);' +
+  'j.useEffect(()=>{const m=h=>{const d=h.detail?.url||(typeof window<"u"&&window.__BDP_MUSIC_URL__);d&&r(d)};' +
+  'return window.addEventListener("bdp:music-changed",m),()=>window.removeEventListener("bdp:music-changed",m)},[]),' +
+  'j.useEffect(()=>{l.current&&e&&l.current.play().catch(()=>{})},[a,e]);';
+
+const HEADER_MUSIC_BTN_ORIGINAL =
+  'A.jsx("button",{onClick:e,className:"p-2 text-black hover:text-blue-600 transition-colors",children:t?A.jsx(W3,{size:28}):A.jsx(Y3,{size:28})}),';
+const HEADER_MUSIC_BTN_PATCHED =
+  'A.jsxs("div",{className:"flex items-center gap-2 sm:gap-3",children:[A.jsx(__BDP_ARTIKEL__.HeaderAuth,{}),' +
+  'A.jsx("button",{onClick:e,className:"p-2 text-black hover:text-blue-600 transition-colors","aria-label":t?"Jeda musik":"Putar musik",children:t?A.jsx(W3,{size:28}):A.jsx(Y3,{size:28})})]}),';
 
 function replaceOnce(source, anchor, replacement, label) {
   const first = source.indexOf(anchor);
@@ -189,33 +212,74 @@ function main() {
     );
   }
 
-  // 3b. Tambahkan wildcard <Route path="*"> agar URL tak dikenal tidak mengosongkan <main>.
-  if (!bundle.includes(NOT_FOUND_ROUTE_ITEM.slice(1))) {
+  // 3b. Tambahkan rute Admin Panel (Pengaturan, Buat Artikel, Data User) + wildcard 404.
+  if (!bundle.includes('path:"/admin/users"')) {
     bundle = replaceOnce(
       bundle,
       NOT_FOUND_ROUTE_ANCHOR,
-      `${NOT_FOUND_ROUTE_ANCHOR}${NOT_FOUND_ROUTE_ITEM}`,
-      'Wildcard 404 route',
+      `${NOT_FOUND_ROUTE_ANCHOR}${ADMIN_ROUTE_ITEMS}${NOT_FOUND_ROUTE_ITEM}`,
+      'Admin & Wildcard routes',
     );
   }
 
-  // 3c. Teruskan basename dari bootstrap SPA ke <BrowserRouter> (subfolder /BdpSukses/).
+  // 3c. Bungkus BrowserRouter dengan PortalProvider (sesi auth + konfigurasi situs) & teruskan basename.
   if (!bundle.includes('window.__BDP_BASENAME__')) {
+    bundle = replaceOnce(bundle, BROWSER_ROUTER_ANCHOR, BROWSER_ROUTER_PATCHED, 'BrowserRouter basename');
+  }
+  if (!bundle.includes('__BDP_ARTIKEL__.PortalProvider')) {
     bundle = replaceOnce(
       bundle,
-      BROWSER_ROUTER_ANCHOR,
-      BROWSER_ROUTER_PATCHED,
-      'BrowserRouter basename',
+      'A.jsx(cR,{children:A.jsxs(ZC,{basename:',
+      'A.jsx(cR,{children:A.jsx(__BDP_ARTIKEL__.PortalProvider,{children:A.jsxs(ZC,{basename:',
+      'PortalProvider wrap',
+    );
+    bundle = replaceOnce(
+      bundle,
+      'A.jsx(fR,{})]})]})})}Cw.createRoot',
+      'A.jsx(fR,{})]})]})})})}Cw.createRoot',
+      'App root close PortalProvider',
     );
   }
 
-  // 4. Penanda menu aktif pada sidebar (dibatasi ke segmen uR).
+  // 3d. AudioProvider: hapus interval reset lagu hardcoded & dengarkan perubahan lagu dari Pengaturan.
+  if (!bundle.includes('window.addEventListener("bdp:music-changed",m)')) {
+    bundle = replaceOnce(bundle, AUDIO_ORIGINAL, AUDIO_PATCHED, 'AudioProvider dynamic music');
+  }
+
+  // 3e. Ganti halaman Tanya AI (mk) dengan versi yang membaca kustomisasi admin secara live.
+  if (!bundle.includes('__BDP_ARTIKEL__.TanyaAiPage')) {
+    const mkStart = bundle.indexOf('mk=()=>{');
+    const mkEnd = bundle.indexOf(',gk=()=>', mkStart);
+    if (mkStart === -1 || mkEnd === -1) {
+      throw new Error('[build-artikel] Komponen Tanya AI (mk) tidak ditemukan.');
+    }
+    bundle = bundle.slice(0, mkStart) + 'mk=()=>A.jsx(__BDP_ARTIKEL__.TanyaAiPage,{})' + bundle.slice(mkEnd);
+  }
+
+  // 4. Penanda menu aktif + tombol Masuk di header + menu Admin Panel pada sidebar (segmen uR).
   const navStart = bundle.indexOf('uR=()=>{');
   const navEnd = bundle.indexOf('fR=()=>', navStart);
   if (navStart === -1 || navEnd === -1) {
     throw new Error('[build-artikel] Segmen Navbar (uR) tidak ditemukan.');
   }
-  const navSegment = patchNavbarActiveState(bundle.slice(navStart, navEnd));
+  let navSegment = patchNavbarActiveState(bundle.slice(navStart, navEnd));
+  if (!navSegment.includes('__BDP_ARTIKEL__.HeaderAuth')) {
+    navSegment = replaceOnce(navSegment, HEADER_MUSIC_BTN_ORIGINAL, HEADER_MUSIC_BTN_PATCHED, 'Header Masuk button');
+  }
+  if (!navSegment.includes('__BDP_ARTIKEL__.AdminNavItems')) {
+    navSegment = replaceOnce(
+      navSegment,
+      'children:A.jsx("ul",{className:"flex flex-col gap-1",children:f.map(',
+      'children:A.jsx("ul",{className:"flex flex-col gap-1",children:[f.map(',
+      'Sidebar ul open',
+    );
+    navSegment = replaceOnce(
+      navSegment,
+      ']})},h.name);})',
+      ']})},h.name);}),A.jsx(__BDP_ARTIKEL__.AdminNavItems,{dark:r,onNavigate:()=>a(!1)})]',
+      'Sidebar AdminNavItems',
+    );
+  }
   bundle = bundle.slice(0, navStart) + navSegment + bundle.slice(navEnd);
 
   // 5. Sinkronkan index.html, 200.html, dan 404.html.

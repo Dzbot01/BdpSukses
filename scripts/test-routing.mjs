@@ -453,7 +453,7 @@ try {
     const { dom, window, doc, errors, via404 } = await openLikeBrowser(staticRootHost.origin, deepPath, staticRootHost);
     assert.equal(via404, true);
     await waitFor(() => assert.ok(doc.querySelector('main h1')?.textContent.includes('Apa Itu PKL?')), errors, 'artikel PKL via 404');
-    assert.equal(doc.querySelectorAll('.bdp-artikel-step').length, 7);
+    assert.equal(doc.querySelectorAll('.bdp-ed-step').length, 7);
     assert.equal(window.location.pathname + window.location.search + window.location.hash, deepPath, 'pathname + query (&) + hash harus pulih persis');
     await waitFor(() => assert.ok(window.__scrolledIntoView.includes('alur-pelaksanaan-pkl')), errors, 'scroll ke #anchor setelah refresh');
     dom.window.close();
@@ -497,9 +497,9 @@ try {
     const deepPath = '/BdpSukses/artikel/mengenal-pt-toserba-yogya-tempat-pkl-pemasaran?utm=refresh&x=1&y=2#profil-singkat';
     const { dom, window, doc, errors, via404 } = await openLikeBrowser(ghOrigin, deepPath, ghHost, { isProjectHost: true });
     assert.equal(via404, true);
-    await waitFor(() => assert.ok(doc.querySelector('h1.bdp-artikel-detail-title')?.textContent.includes('Toserba Yogya')), errors, 'Yogya di subfolder');
+    await waitFor(() => assert.ok(doc.querySelector('h1.bdp-ed-detail-title')?.textContent.includes('Toserba Yogya')), errors, 'Yogya di subfolder');
     assert.equal(window.location.pathname + window.location.search + window.location.hash, deepPath);
-    const heroImg = doc.querySelector('.bdp-artikel-hero-figure img');
+    const heroImg = doc.querySelector('.bdp-ed-hero-figure img');
     assert.equal(heroImg.getAttribute('src'), '/BdpSukses/assets/artikel/yogya-cimanggu-avenue.jpg');
     assert.equal(heroImg.src, 'https://dzbot01.github.io/BdpSukses/assets/artikel/yogya-cimanggu-avenue.jpg');
     assert.ok(existsSync(join(ROOT, 'assets/artikel/yogya-cimanggu-avenue.jpg')));
@@ -590,19 +590,34 @@ try {
     const wranglerRaw = readFileSync(join(ROOT, 'wrangler.jsonc'), 'utf8');
     const wrangler = JSON.parse(wranglerRaw.replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, ''));
     assert.equal(wrangler.name, 'bdpsukses');
+    assert.equal(wrangler.main, 'worker/index.js');
+    assert.equal(wrangler.vars?.ADMIN_EMAIL, 'servindo342@gmail.com');
     assert.equal(wrangler.assets?.directory, './');
     assert.equal(wrangler.assets?.not_found_handling, 'single-page-application');
+    assert.equal(wrangler.assets?.binding, 'ASSETS');
+    assert.ok(wrangler.assets?.run_worker_first?.includes('/api/*'), '/api/* harus diproses Worker');
     assert.equal(wrangler.routes, undefined, 'routes tidak diset agar custom domain dashboard tetap dipertahankan');
+    assert.equal(JSON.stringify(wrangler).includes('sb_publishable_'), false, 'Key Supabase tidak boleh ditulis di wrangler.jsonc');
+
     const assetsIgnore = readFileSync(join(ROOT, '.assetsignore'), 'utf8');
-    for (const blocked of ['/.git/**', '/scripts/**', '/src/**', '/.htaccess']) {
+    for (const blocked of ['/.git/**', '/scripts/**', '/src/**', '/worker/**', '/supabase/**', '/.dev.vars', '/.htaccess']) {
       assert.ok(assetsIgnore.includes(blocked), `.assetsignore harus memuat ${blocked}`);
     }
+    const gitignore = readFileSync(join(ROOT, '.gitignore'), 'utf8');
+    assert.ok(gitignore.includes('.dev.vars'), '.gitignore harus mengecualikan .dev.vars');
+    assert.ok(indexHtml.includes('./assets/portal.css'), 'index.html memuat portal.css');
+
+    const bundleCode = readFileSync(join(ROOT, 'assets', 'index-B_CSv1h9.js'), 'utf8');
+    assert.equal(bundleCode.includes('sb_publishable_'), false, 'Key Supabase tidak boleh masuk bundle browser');
+    assert.equal(bundleCode.includes('new Date("May 5, 2026 13:00:00")'), false, 'Interval reset lagu hardcoded harus sudah dihapus');
+    assert.ok(bundleCode.includes('window.addEventListener("bdp:music-changed",m)'), 'AudioProvider mendengarkan lagu dinamis');
+    assert.ok(bundleCode.includes('mk=()=>A.jsx(__BDP_ARTIKEL__.TanyaAiPage,{})'), 'Tanya AI memakai komponen terkustomisasi');
 
     const htaccess = readFileSync(join(ROOT, '.htaccess'), 'utf8');
     assert.match(htaccess, /RewriteCond %\{REQUEST_FILENAME\} !-f/);
     assert.match(htaccess, /RewriteRule \. index\.html \[L\]/);
     assert.doesNotMatch(indexHtml, /(?:src|href)="\/assets\//, 'index.html tidak boleh memakai path /assets/ absolut');
-    pass('Berkas hosting valid: wrangler.jsonc (SPA not_found_handling), .assetsignore, 404.html, 200.html, .htaccess & aset relatif');
+    pass('Berkas hosting & Worker valid: wrangler.jsonc (SPA + /api/*), tanpa key di klien, .assetsignore, portal.css & lagu dinamis');
 
     const watched = ['assets/index-B_CSv1h9.js', 'index.html', '200.html', '404.html'];
     const before = Object.fromEntries(watched.map((f) => [f, hashFile(f)]));

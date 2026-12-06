@@ -1,0 +1,1007 @@
+{
+  "generatedAt": "2026-12-06",
+  "totalSlots": 99,
+  "pages": [
+    "global",
+    "home",
+    "members",
+    "guru-produktif",
+    "history-walas",
+    "memo",
+    "ujikom-2026",
+    "tanya-ai",
+    "artikel"
+  ],
+  "items": [
+    {
+      "slotKey": "global.header-logo",
+      "page": "global",
+      "pageLabel": "Global / Semua Halaman",
+      "section": "Header atas (kiri) — di samping judul BDP 2023-2026",
+      "title": "Logo BDP 2023-2026 di Header",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/free/2026-04-23-7c5b3087-d424-412c-83d9-43f7388cabf9.jpg",
+      "alt": "Logo BDP 2023-2026 di Header"
+    },
+    {
+      "slotKey": "global.popup-video-poster",
+      "page": "global",
+      "pageLabel": "Global / Semua Halaman",
+      "section": "Modal popup \"THE END VERSION\" (setelah Accept Terms) — thumbnail video",
+      "title": "Poster Video Popup The End Version",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/free/2026-04-23-e8e1f57a-6426-409c-bb44-cc0048394005.jpg",
+      "alt": "Poster Video Popup The End Version"
+    },
+    {
+      "slotKey": "global.popup-video",
+      "page": "global",
+      "pageLabel": "Global / Semua Halaman",
+      "section": "Modal popup \"THE END VERSION\" — sumber video MP4",
+      "title": "Video The End Version",
+      "kind": "video",
+      "defaultUrl": "https://videotourl.com/videos/1779813385507-735379fc-2b31-405c-88d5-de6a42123b66.mp4",
+      "alt": "Video The End Version"
+    },
+    {
+      "slotKey": "global.favicon",
+      "page": "global",
+      "pageLabel": "Global / Semua Halaman",
+      "section": "Tab browser — ikon situs (favicon)",
+      "title": "Favicon Situs",
+      "kind": "image",
+      "defaultUrl": "/favicon.png",
+      "alt": "Favicon Situs"
+    },
+    {
+      "slotKey": "home.highlight-members",
+      "page": "home",
+      "pageLabel": "Home (/)",
+      "section": "Bagian Highlight utama — kartu tautan \"Members\"",
+      "title": "Gambar Highlight Members (Home)",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-a00bf940-efe3-402c-a3a6-ac2672e972c2.jpg",
+      "alt": "Members"
+    },
+    {
+      "slotKey": "home.highlight-achievements",
+      "page": "home",
+      "pageLabel": "Home (/)",
+      "section": "Bagian Highlight utama — kartu tautan \"Achievements\"",
+      "title": "Gambar Highlight Achievements (Home)",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-cec2082c-8c04-4ae2-8006-01ffc260757b.jpg",
+      "alt": "Achievements"
+    },
+    {
+      "slotKey": "home.community-photo",
+      "page": "home",
+      "pageLabel": "Home (/)",
+      "section": "Bagian \"BDP Community\" — foto komunitas utama",
+      "title": "Foto BDP Community (Home)",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/free/2026-04-23-e8e1f57a-6426-409c-bb44-cc0048394005.jpg",
+      "alt": "BDP Community"
+    },
+    {
+      "slotKey": "members.yusuf",
+      "page": "members",
+      "pageLabel": "Members (/members)",
+      "section": "Daftar anggota kelas — kartu profil anggota",
+      "title": "Foto Anggota: Yusuf",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/free/2026-04-24-6d7a06b9-4ca0-4daf-b555-bb8cabb0d9ed.jpg",
+      "alt": "Foto Yusuf"
+    },
+    {
+      "slotKey": "members.dimas",
+      "page": "members",
+      "pageLabel": "Members (/members)",
+      "section": "Daftar anggota kelas — kartu profil anggota",
+      "title": "Foto Anggota: Dimas",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/free/2026-04-24-d4e3e186-c0a6-426b-af71-dcc4775ce197.jpg",
+      "alt": "Foto Dimas"
+    },
+    {
+      "slotKey": "members.afdal",
+      "page": "members",
+      "pageLabel": "Members (/members)",
+      "section": "Daftar anggota kelas — kartu profil anggota",
+      "title": "Foto Anggota: Afdal",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/free/2026-04-24-6cccf163-516b-4ed7-9b13-f4063fd66a99.jpg",
+      "alt": "Foto Afdal"
+    },
+    {
+      "slotKey": "members.aen",
+      "page": "members",
+      "pageLabel": "Members (/members)",
+      "section": "Daftar anggota kelas — kartu profil anggota",
+      "title": "Foto Anggota: Aen",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/free/2026-04-24-e1550910-753e-4acd-a457-062c7b8b4e36.jpg",
+      "alt": "Foto Aen"
+    },
+    {
+      "slotKey": "members.aqil",
+      "page": "members",
+      "pageLabel": "Members (/members)",
+      "section": "Daftar anggota kelas — kartu profil anggota",
+      "title": "Foto Anggota: Aqil",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/free/2026-04-24-d80912c0-8e4c-4db2-86ef-77581f13b765.jpg",
+      "alt": "Foto Aqil"
+    },
+    {
+      "slotKey": "members.dapit",
+      "page": "members",
+      "pageLabel": "Members (/members)",
+      "section": "Daftar anggota kelas — kartu profil anggota",
+      "title": "Foto Anggota: Dapit",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/free/2026-04-24-38f4a126-c08d-4774-83b6-a88e3ec2a0b6.jpg",
+      "alt": "Foto Dapit"
+    },
+    {
+      "slotKey": "members.atikah",
+      "page": "members",
+      "pageLabel": "Members (/members)",
+      "section": "Daftar anggota kelas — kartu profil anggota",
+      "title": "Foto Anggota: Atikah",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/free/2026-04-24-c6adfd73-044d-4fc1-92cc-62f8d48355bc.jpg",
+      "alt": "Foto Atikah"
+    },
+    {
+      "slotKey": "members.bayu",
+      "page": "members",
+      "pageLabel": "Members (/members)",
+      "section": "Daftar anggota kelas — kartu profil anggota",
+      "title": "Foto Anggota: Bayu",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/free/2026-04-24-f836bd3b-1d48-4b9b-be05-f0c1c2dcc9a8.jpg",
+      "alt": "Foto Bayu"
+    },
+    {
+      "slotKey": "members.diaz",
+      "page": "members",
+      "pageLabel": "Members (/members)",
+      "section": "Daftar anggota kelas — kartu profil anggota",
+      "title": "Foto Anggota: Diaz",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/free/2026-04-24-fd6726d1-19c6-475d-9dd8-cb3351808867.jpg",
+      "alt": "Foto Diaz"
+    },
+    {
+      "slotKey": "members.dinda",
+      "page": "members",
+      "pageLabel": "Members (/members)",
+      "section": "Daftar anggota kelas — kartu profil anggota",
+      "title": "Foto Anggota: Dinda",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/free/2026-04-24-1ada6a3d-9049-4008-b43a-05c2d9166a60.jpg",
+      "alt": "Foto Dinda"
+    },
+    {
+      "slotKey": "members.fadhil",
+      "page": "members",
+      "pageLabel": "Members (/members)",
+      "section": "Daftar anggota kelas — kartu profil anggota",
+      "title": "Foto Anggota: Fadhil",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-f5c534dc-5d93-4594-bdd4-300d8a7ac217.jpg",
+      "alt": "Foto Fadhil"
+    },
+    {
+      "slotKey": "members.fahri",
+      "page": "members",
+      "pageLabel": "Members (/members)",
+      "section": "Daftar anggota kelas — kartu profil anggota",
+      "title": "Foto Anggota: Fahri",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-9d70f2ba-dafe-409d-83d5-cdcd599582bc.jpg",
+      "alt": "Foto Fahri"
+    },
+    {
+      "slotKey": "members.farel",
+      "page": "members",
+      "pageLabel": "Members (/members)",
+      "section": "Daftar anggota kelas — kartu profil anggota",
+      "title": "Foto Anggota: Farel",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-e5a3a4a5-f6bc-4912-a1f5-2baa7903bc1a.jpg",
+      "alt": "Foto Farel"
+    },
+    {
+      "slotKey": "members.fauzan",
+      "page": "members",
+      "pageLabel": "Members (/members)",
+      "section": "Daftar anggota kelas — kartu profil anggota",
+      "title": "Foto Anggota: Fauzan",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-1c144986-3eb5-48d5-b462-742053a30469.jpg",
+      "alt": "Foto Fauzan"
+    },
+    {
+      "slotKey": "members.febri",
+      "page": "members",
+      "pageLabel": "Members (/members)",
+      "section": "Daftar anggota kelas — kartu profil anggota",
+      "title": "Foto Anggota: Febri",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-5f345c51-3932-40de-b19d-019e3e0dbf1d.jpg",
+      "alt": "Foto Febri"
+    },
+    {
+      "slotKey": "members.firman",
+      "page": "members",
+      "pageLabel": "Members (/members)",
+      "section": "Daftar anggota kelas — kartu profil anggota",
+      "title": "Foto Anggota: Firman",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-ce3a9117-161c-4a78-854f-fcea167c9d5c.jpg",
+      "alt": "Foto Firman"
+    },
+    {
+      "slotKey": "members.fitri",
+      "page": "members",
+      "pageLabel": "Members (/members)",
+      "section": "Daftar anggota kelas — kartu profil anggota",
+      "title": "Foto Anggota: Fitri",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-954aa41c-4a74-47b2-bfee-5b0da4f52d83.jpg",
+      "alt": "Foto Fitri"
+    },
+    {
+      "slotKey": "members.baim",
+      "page": "members",
+      "pageLabel": "Members (/members)",
+      "section": "Daftar anggota kelas — kartu profil anggota",
+      "title": "Foto Anggota: Baim",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-898280dd-4072-4d8c-a514-77cf9ef0d84e.jpg",
+      "alt": "Foto Baim"
+    },
+    {
+      "slotKey": "members.ilham",
+      "page": "members",
+      "pageLabel": "Members (/members)",
+      "section": "Daftar anggota kelas — kartu profil anggota",
+      "title": "Foto Anggota: Ilham",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-d75fe170-2f99-4276-b590-98051cd60d2b.jpg",
+      "alt": "Foto Ilham"
+    },
+    {
+      "slotKey": "members.imam",
+      "page": "members",
+      "pageLabel": "Members (/members)",
+      "section": "Daftar anggota kelas — kartu profil anggota",
+      "title": "Foto Anggota: Imam",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-460024c2-4ce0-42e7-9693-a0edc81bda3b.jpg",
+      "alt": "Foto Imam"
+    },
+    {
+      "slotKey": "members.maulana",
+      "page": "members",
+      "pageLabel": "Members (/members)",
+      "section": "Daftar anggota kelas — kartu profil anggota",
+      "title": "Foto Anggota: Maulana",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-35313791-45cb-4b6f-8e5a-0b881f5547ed.jpg",
+      "alt": "Foto Maulana"
+    },
+    {
+      "slotKey": "members.mulyana",
+      "page": "members",
+      "pageLabel": "Members (/members)",
+      "section": "Daftar anggota kelas — kartu profil anggota",
+      "title": "Foto Anggota: Mulyana",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-75481385-aa9c-437d-b3fd-93d8150a0e01.jpg",
+      "alt": "Foto Mulyana"
+    },
+    {
+      "slotKey": "members.nazar",
+      "page": "members",
+      "pageLabel": "Members (/members)",
+      "section": "Daftar anggota kelas — kartu profil anggota",
+      "title": "Foto Anggota: Nazar",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-a810136b-8855-41cb-9c18-52ed2220f185.jpg",
+      "alt": "Foto Nazar"
+    },
+    {
+      "slotKey": "members.pasya",
+      "page": "members",
+      "pageLabel": "Members (/members)",
+      "section": "Daftar anggota kelas — kartu profil anggota",
+      "title": "Foto Anggota: Pasya",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-f663cb31-51bb-4825-916f-9d88d3906c9d.jpg",
+      "alt": "Foto Pasya"
+    },
+    {
+      "slotKey": "members.rafi",
+      "page": "members",
+      "pageLabel": "Members (/members)",
+      "section": "Daftar anggota kelas — kartu profil anggota",
+      "title": "Foto Anggota: Rafi",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-6b891184-4a69-4d95-928b-8833dc66a73e.jpg",
+      "alt": "Foto Rafi"
+    },
+    {
+      "slotKey": "members.ramadhan",
+      "page": "members",
+      "pageLabel": "Members (/members)",
+      "section": "Daftar anggota kelas — kartu profil anggota",
+      "title": "Foto Anggota: Ramadhan",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-1f37bd61-1f09-4048-b3bf-9450a10a16f1.jpg",
+      "alt": "Foto Ramadhan"
+    },
+    {
+      "slotKey": "members.rasya",
+      "page": "members",
+      "pageLabel": "Members (/members)",
+      "section": "Daftar anggota kelas — kartu profil anggota",
+      "title": "Foto Anggota: Rasya",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-e22d2932-2474-43d2-bf50-c01320166d1b.jpg",
+      "alt": "Foto Rasya"
+    },
+    {
+      "slotKey": "members.rehan-f",
+      "page": "members",
+      "pageLabel": "Members (/members)",
+      "section": "Daftar anggota kelas — kartu profil anggota",
+      "title": "Foto Anggota: Rehan F",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-c015c1e6-ab11-4ad6-89b3-102b1207d7c1.jpg",
+      "alt": "Foto Rehan F"
+    },
+    {
+      "slotKey": "members.raihan-a",
+      "page": "members",
+      "pageLabel": "Members (/members)",
+      "section": "Daftar anggota kelas — kartu profil anggota",
+      "title": "Foto Anggota: Raihan A",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-66593cfc-2e3c-41ec-9e98-6dfa30fbbff0.jpg",
+      "alt": "Foto Raihan A"
+    },
+    {
+      "slotKey": "members.reja",
+      "page": "members",
+      "pageLabel": "Members (/members)",
+      "section": "Daftar anggota kelas — kartu profil anggota",
+      "title": "Foto Anggota: Reja",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-6e888c5e-1c53-4359-89cd-c9f01819417d.jpg",
+      "alt": "Foto Reja"
+    },
+    {
+      "slotKey": "members.riki",
+      "page": "members",
+      "pageLabel": "Members (/members)",
+      "section": "Daftar anggota kelas — kartu profil anggota",
+      "title": "Foto Anggota: Riki",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-294be5ab-ac1f-41b4-9ea3-0eceeebfa92b.jpg",
+      "alt": "Foto Riki"
+    },
+    {
+      "slotKey": "members.m-rizky",
+      "page": "members",
+      "pageLabel": "Members (/members)",
+      "section": "Daftar anggota kelas — kartu profil anggota",
+      "title": "Foto Anggota: M Rizky",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-28860514-2b5e-4615-a880-6e7e21ec269e.jpg",
+      "alt": "Foto M Rizky"
+    },
+    {
+      "slotKey": "members.risma",
+      "page": "members",
+      "pageLabel": "Members (/members)",
+      "section": "Daftar anggota kelas — kartu profil anggota",
+      "title": "Foto Anggota: Risma",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-67c0448b-25d7-4cee-9aff-6d2a11303e9a.jpg",
+      "alt": "Foto Risma"
+    },
+    {
+      "slotKey": "members.riski-p",
+      "page": "members",
+      "pageLabel": "Members (/members)",
+      "section": "Daftar anggota kelas — kartu profil anggota",
+      "title": "Foto Anggota: Riski P",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-8027faf9-8ae9-4dac-83e0-b56bf484bc54.jpg",
+      "alt": "Foto Riski P"
+    },
+    {
+      "slotKey": "members.romi",
+      "page": "members",
+      "pageLabel": "Members (/members)",
+      "section": "Daftar anggota kelas — kartu profil anggota",
+      "title": "Foto Anggota: Romi",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-66e7f531-44e1-4e04-b18b-7dc3b52802e0.jpg",
+      "alt": "Foto Romi"
+    },
+    {
+      "slotKey": "members.haikal",
+      "page": "members",
+      "pageLabel": "Members (/members)",
+      "section": "Daftar anggota kelas — kartu profil anggota",
+      "title": "Foto Anggota: Haikal",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-66a4b04a-4cb4-4066-8f81-da08a58ed31d.jpg",
+      "alt": "Foto Haikal"
+    },
+    {
+      "slotKey": "members.syauqi",
+      "page": "members",
+      "pageLabel": "Members (/members)",
+      "section": "Daftar anggota kelas — kartu profil anggota",
+      "title": "Foto Anggota: Syauqi",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-7ecf694e-b367-4acb-a4f5-035651343248.jpg",
+      "alt": "Foto Syauqi"
+    },
+    {
+      "slotKey": "members.sela",
+      "page": "members",
+      "pageLabel": "Members (/members)",
+      "section": "Daftar anggota kelas — kartu profil anggota",
+      "title": "Foto Anggota: Sela",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-68bb07b3-974c-4e89-b563-cc17a2cdce86.jpg",
+      "alt": "Foto Sela"
+    },
+    {
+      "slotKey": "members.rahma",
+      "page": "members",
+      "pageLabel": "Members (/members)",
+      "section": "Daftar anggota kelas — kartu profil anggota",
+      "title": "Foto Anggota: Rahma",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-af80b3d7-2b4c-4b87-8d91-d106cf2af58e.jpg",
+      "alt": "Foto Rahma"
+    },
+    {
+      "slotKey": "members.yulfi",
+      "page": "members",
+      "pageLabel": "Members (/members)",
+      "section": "Daftar anggota kelas — kartu profil anggota",
+      "title": "Foto Anggota: Yulfi",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-eb96b7ee-450e-47a3-89b9-d1a12a5840f2.jpg",
+      "alt": "Foto Yulfi"
+    },
+    {
+      "slotKey": "members.yusril",
+      "page": "members",
+      "pageLabel": "Members (/members)",
+      "section": "Daftar anggota kelas — kartu profil anggota",
+      "title": "Foto Anggota: Yusril",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-77b5cfd9-de32-451e-a4ed-23527692278f.jpg",
+      "alt": "Foto Yusril"
+    },
+    {
+      "slotKey": "guru-produktif.ibu-andiani-herlina-s-m",
+      "page": "guru-produktif",
+      "pageLabel": "Guru Produktif (/guru-produktif)",
+      "section": "Kartu guru — Guru Produktif Adm Transaksi",
+      "title": "Foto Ibu Andiani herlina, S.M",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-b7939b12-f743-44bc-ba21-727e193a6bbb.jpg",
+      "alt": "Ibu Andiani herlina, S.M"
+    },
+    {
+      "slotKey": "guru-produktif.ibu-diana-rahmi-s-pd",
+      "page": "guru-produktif",
+      "pageLabel": "Guru Produktif (/guru-produktif)",
+      "section": "Kartu guru — Guru Produktif Bisnis Ritel",
+      "title": "Foto Ibu Diana Rahmi S. Pd",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-f94d7801-a199-49a9-9b0b-da40029e6e62.jpg",
+      "alt": "Ibu Diana Rahmi S. Pd"
+    },
+    {
+      "slotKey": "guru-produktif.irwan-ruswandi-s-m",
+      "page": "guru-produktif",
+      "pageLabel": "Guru Produktif (/guru-produktif)",
+      "section": "Kartu guru — Guru Produktif Marketing",
+      "title": "Foto Irwan Ruswandi S.M.",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-13d447f5-6260-408c-863a-ad37234e4d3e.jpg",
+      "alt": "Irwan Ruswandi S.M."
+    },
+    {
+      "slotKey": "history-walas.kelas-12",
+      "page": "history-walas",
+      "pageLabel": "History Walas (/history-walas)",
+      "section": "Linimasa Wali Kelas — Kelas 12",
+      "title": "Foto Ibu Diana Rahmi, S.Pd (Wali Kelas 12)",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-f94d7801-a199-49a9-9b0b-da40029e6e62.jpg",
+      "alt": "Ibu Diana Rahmi, S.Pd"
+    },
+    {
+      "slotKey": "history-walas.kelas-11",
+      "page": "history-walas",
+      "pageLabel": "History Walas (/history-walas)",
+      "section": "Linimasa Wali Kelas — Kelas 11",
+      "title": "Foto Bapak Irwan Ruswandi, S.M (Wali Kelas 11)",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-13d447f5-6260-408c-863a-ad37234e4d3e.jpg",
+      "alt": "Bapak Irwan Ruswandi, S.M"
+    },
+    {
+      "slotKey": "history-walas.kelas-10",
+      "page": "history-walas",
+      "pageLabel": "History Walas (/history-walas)",
+      "section": "Linimasa Wali Kelas — Kelas 10",
+      "title": "Foto Eva Suaebatul Aslamiyah, S.Pd (Wali Kelas 10)",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-25-9e2490d0-fce0-4f84-9ece-a86d52d2c992.jpg",
+      "alt": "Eva Suaebatul Aslamiyah, S.Pd"
+    },
+    {
+      "slotKey": "memo.marquee-atas-1",
+      "page": "memo",
+      "pageLabel": "Memo (/memo)",
+      "section": "Gulir otomatis (marquee) baris 1 — \"Menyimpan setiap kenangan dalam satu gulir\"",
+      "title": "Foto Memo Marquee #1",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/free/2026-04-23-e8e1f57a-6426-409c-bb44-cc0048394005.jpg",
+      "alt": "Foto Memo Marquee #1"
+    },
+    {
+      "slotKey": "memo.marquee-atas-2",
+      "page": "memo",
+      "pageLabel": "Memo (/memo)",
+      "section": "Gulir otomatis (marquee) baris 1 — \"Menyimpan setiap kenangan dalam satu gulir\"",
+      "title": "Foto Memo Marquee #2",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/free/2026-04-23-5011d3a1-705e-410c-87d7-a7e4acd31904.jpg",
+      "alt": "Foto Memo Marquee #2"
+    },
+    {
+      "slotKey": "memo.marquee-atas-3",
+      "page": "memo",
+      "pageLabel": "Memo (/memo)",
+      "section": "Gulir otomatis (marquee) baris 1 — \"Menyimpan setiap kenangan dalam satu gulir\"",
+      "title": "Foto Memo Marquee #3",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/free/2026-04-23-071b3660-40b0-458f-ae2c-a3d64654929d.jpg",
+      "alt": "Foto Memo Marquee #3"
+    },
+    {
+      "slotKey": "memo.marquee-atas-4",
+      "page": "memo",
+      "pageLabel": "Memo (/memo)",
+      "section": "Gulir otomatis (marquee) baris 1 — \"Menyimpan setiap kenangan dalam satu gulir\"",
+      "title": "Foto Memo Marquee #4",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/free/2026-04-23-ab9ed396-a6e5-40bf-af47-fea555d1a932.jpg",
+      "alt": "Foto Memo Marquee #4"
+    },
+    {
+      "slotKey": "memo.marquee-atas-5",
+      "page": "memo",
+      "pageLabel": "Memo (/memo)",
+      "section": "Gulir otomatis (marquee) baris 1 — \"Menyimpan setiap kenangan dalam satu gulir\"",
+      "title": "Foto Memo Marquee #5",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-cec2082c-8c04-4ae2-8006-01ffc260757b.jpg",
+      "alt": "Foto Memo Marquee #5"
+    },
+    {
+      "slotKey": "memo.marquee-atas-6",
+      "page": "memo",
+      "pageLabel": "Memo (/memo)",
+      "section": "Gulir otomatis (marquee) baris 1 — \"Menyimpan setiap kenangan dalam satu gulir\"",
+      "title": "Foto Memo Marquee #6",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-3978ba10-6c1c-40f4-aa72-429e784cd2ea.jpg",
+      "alt": "Foto Memo Marquee #6"
+    },
+    {
+      "slotKey": "memo.marquee-atas-7",
+      "page": "memo",
+      "pageLabel": "Memo (/memo)",
+      "section": "Gulir otomatis (marquee) baris 1 — \"Menyimpan setiap kenangan dalam satu gulir\"",
+      "title": "Foto Memo Marquee #7",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-4b1d4bb7-9b61-4519-b2e0-68fcd3406b10.jpg",
+      "alt": "Foto Memo Marquee #7"
+    },
+    {
+      "slotKey": "memo.marquee-bawah-1",
+      "page": "memo",
+      "pageLabel": "Memo (/memo)",
+      "section": "Gulir otomatis (marquee) baris 2 — bergerak dari kiri ke kanan",
+      "title": "Foto Memo Marquee #1",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-17769856-28cb-499a-9a1f-47556382673a.jpg",
+      "alt": "Foto Memo Marquee #1"
+    },
+    {
+      "slotKey": "memo.marquee-bawah-2",
+      "page": "memo",
+      "pageLabel": "Memo (/memo)",
+      "section": "Gulir otomatis (marquee) baris 2 — bergerak dari kiri ke kanan",
+      "title": "Foto Memo Marquee #2",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-69a7860a-d984-45ef-8d61-921df9332806.jpg",
+      "alt": "Foto Memo Marquee #2"
+    },
+    {
+      "slotKey": "memo.marquee-bawah-3",
+      "page": "memo",
+      "pageLabel": "Memo (/memo)",
+      "section": "Gulir otomatis (marquee) baris 2 — bergerak dari kiri ke kanan",
+      "title": "Foto Memo Marquee #3",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-46bf3649-6d2c-4c58-b1e9-fbbc8b75bdcf.jpg",
+      "alt": "Foto Memo Marquee #3"
+    },
+    {
+      "slotKey": "memo.marquee-bawah-4",
+      "page": "memo",
+      "pageLabel": "Memo (/memo)",
+      "section": "Gulir otomatis (marquee) baris 2 — bergerak dari kiri ke kanan",
+      "title": "Foto Memo Marquee #4",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-da72b25c-08fd-455e-8320-8328dd9aa45d.jpg",
+      "alt": "Foto Memo Marquee #4"
+    },
+    {
+      "slotKey": "memo.marquee-bawah-5",
+      "page": "memo",
+      "pageLabel": "Memo (/memo)",
+      "section": "Gulir otomatis (marquee) baris 2 — bergerak dari kiri ke kanan",
+      "title": "Foto Memo Marquee #5",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-96fe16ec-7368-437b-b031-adf948d4d509.jpg",
+      "alt": "Foto Memo Marquee #5"
+    },
+    {
+      "slotKey": "memo.marquee-bawah-6",
+      "page": "memo",
+      "pageLabel": "Memo (/memo)",
+      "section": "Gulir otomatis (marquee) baris 2 — bergerak dari kiri ke kanan",
+      "title": "Foto Memo Marquee #6",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-a458e4f0-96c8-4249-935c-2ff2d57e1a4b.jpg",
+      "alt": "Foto Memo Marquee #6"
+    },
+    {
+      "slotKey": "memo.marquee-bawah-7",
+      "page": "memo",
+      "pageLabel": "Memo (/memo)",
+      "section": "Gulir otomatis (marquee) baris 2 — bergerak dari kiri ke kanan",
+      "title": "Foto Memo Marquee #7",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-a00bf940-efe3-402c-a3a6-ac2672e972c2.jpg",
+      "alt": "Foto Memo Marquee #7"
+    },
+    {
+      "slotKey": "memo.marquee-bawah-8",
+      "page": "memo",
+      "pageLabel": "Memo (/memo)",
+      "section": "Gulir otomatis (marquee) baris 2 — bergerak dari kiri ke kanan",
+      "title": "Foto Memo Marquee #8",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-c50acfff-6604-4ea2-970f-6fa3574341c2.jpg",
+      "alt": "Foto Memo Marquee #8"
+    },
+    {
+      "slotKey": "memo.marquee-bawah-9",
+      "page": "memo",
+      "pageLabel": "Memo (/memo)",
+      "section": "Gulir otomatis (marquee) baris 2 — bergerak dari kiri ke kanan",
+      "title": "Foto Memo Marquee #9",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-6ea754a2-062d-48e4-8902-f2c3c1fa380e.jpg",
+      "alt": "Foto Memo Marquee #9"
+    },
+    {
+      "slotKey": "memo.stacks-1",
+      "page": "memo",
+      "pageLabel": "Memo (/memo)",
+      "section": "Bagian \"Stacks of Memories\" — tumpukan foto kenangan",
+      "title": "Foto Memo Stack #1",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-32842687-0510-4575-86d0-8e753d1440f9.jpg",
+      "alt": "Foto Memo Stack #1"
+    },
+    {
+      "slotKey": "memo.stacks-2",
+      "page": "memo",
+      "pageLabel": "Memo (/memo)",
+      "section": "Bagian \"Stacks of Memories\" — tumpukan foto kenangan",
+      "title": "Foto Memo Stack #2",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-d846b0a1-d3b0-4b80-8b6d-ad049db1b5ef.jpg",
+      "alt": "Foto Memo Stack #2"
+    },
+    {
+      "slotKey": "memo.stacks-3",
+      "page": "memo",
+      "pageLabel": "Memo (/memo)",
+      "section": "Bagian \"Stacks of Memories\" — tumpukan foto kenangan",
+      "title": "Foto Memo Stack #3",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-930a0ba1-e14d-41ca-a7d6-72009f6d2785.jpg",
+      "alt": "Foto Memo Stack #3"
+    },
+    {
+      "slotKey": "memo.stacks-4",
+      "page": "memo",
+      "pageLabel": "Memo (/memo)",
+      "section": "Bagian \"Stacks of Memories\" — tumpukan foto kenangan",
+      "title": "Foto Memo Stack #4",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-456c548a-931d-41ff-949b-b635e01f1323.jpg",
+      "alt": "Foto Memo Stack #4"
+    },
+    {
+      "slotKey": "memo.stacks-5",
+      "page": "memo",
+      "pageLabel": "Memo (/memo)",
+      "section": "Bagian \"Stacks of Memories\" — tumpukan foto kenangan",
+      "title": "Foto Memo Stack #5",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-fe340d7b-e774-43e6-af48-9363ce39518d.jpg",
+      "alt": "Foto Memo Stack #5"
+    },
+    {
+      "slotKey": "memo.stacks-6",
+      "page": "memo",
+      "pageLabel": "Memo (/memo)",
+      "section": "Bagian \"Stacks of Memories\" — tumpukan foto kenangan",
+      "title": "Foto Memo Stack #6",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-baa50d24-0af7-4d12-974d-92ff696aa82f.jpg",
+      "alt": "Foto Memo Stack #6"
+    },
+    {
+      "slotKey": "memo.stacks-7",
+      "page": "memo",
+      "pageLabel": "Memo (/memo)",
+      "section": "Bagian \"Stacks of Memories\" — tumpukan foto kenangan",
+      "title": "Foto Memo Stack #7",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-fa6dcf70-7345-41fe-8168-fab7d80e17e1.jpg",
+      "alt": "Foto Memo Stack #7"
+    },
+    {
+      "slotKey": "memo.stacks-8",
+      "page": "memo",
+      "pageLabel": "Memo (/memo)",
+      "section": "Bagian \"Stacks of Memories\" — tumpukan foto kenangan",
+      "title": "Foto Memo Stack #8",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-0609838a-51bc-4f50-869f-d7cb1c743418.jpg",
+      "alt": "Foto Memo Stack #8"
+    },
+    {
+      "slotKey": "memo.stacks-9",
+      "page": "memo",
+      "pageLabel": "Memo (/memo)",
+      "section": "Bagian \"Stacks of Memories\" — tumpukan foto kenangan",
+      "title": "Foto Memo Stack #9",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-c661aedc-8b6b-425e-b53f-b0b9ff04fca4.jpg",
+      "alt": "Foto Memo Stack #9"
+    },
+    {
+      "slotKey": "memo.stacks-10",
+      "page": "memo",
+      "pageLabel": "Memo (/memo)",
+      "section": "Bagian \"Stacks of Memories\" — tumpukan foto kenangan",
+      "title": "Foto Memo Stack #10",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-348ea2e4-1867-4d5f-88a7-9826dc490795.jpg",
+      "alt": "Foto Memo Stack #10"
+    },
+    {
+      "slotKey": "memo.stacks-11",
+      "page": "memo",
+      "pageLabel": "Memo (/memo)",
+      "section": "Bagian \"Stacks of Memories\" — tumpukan foto kenangan",
+      "title": "Foto Memo Stack #11 (cadangan di luar 10 tampilan awal)",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-29f175c2-6bcf-4209-8242-902207c1d78f.jpg",
+      "alt": "Foto Memo Stack #11 (cadangan di luar 10 tampilan awal)"
+    },
+    {
+      "slotKey": "ujikom-2026.foto-1",
+      "page": "ujikom-2026",
+      "pageLabel": "Ujikom 2026 (/ujikom-2026)",
+      "section": "Dokumentasi utama (atas) — Uji Kompetensi Keahlian",
+      "title": "Ujikom: Uji Kompetensi Mengoperasikan Mesin Kasir di Lab BDP dan Dihadiri Langsung Oleh Penguji External",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-27-cf6796c2-c08c-4f91-be68-6fbd23074c18.jpg",
+      "alt": "Uji Kompetensi Mengoperasikan Mesin Kasir di Lab BDP dan Dihadiri Langsung Oleh Penguji External"
+    },
+    {
+      "slotKey": "ujikom-2026.foto-2",
+      "page": "ujikom-2026",
+      "pageLabel": "Ujikom 2026 (/ujikom-2026)",
+      "section": "Galeri dokumentasi Ujikom — kartu #2",
+      "title": "Ujikom: Pelayanan Prima",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-27-b80dac5e-36a5-4d68-8273-5e44bc32e446.jpg",
+      "alt": "Pelayanan Prima."
+    },
+    {
+      "slotKey": "ujikom-2026.foto-3",
+      "page": "ujikom-2026",
+      "pageLabel": "Ujikom 2026 (/ujikom-2026)",
+      "section": "Galeri dokumentasi Ujikom — kartu #3",
+      "title": "Ujikom: Penulisan Nota Pesanan",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-27-fcf74c9b-78dc-41cc-8451-576dc6282ca6.jpg",
+      "alt": "Penulisan Nota Pesanan."
+    },
+    {
+      "slotKey": "ujikom-2026.foto-4",
+      "page": "ujikom-2026",
+      "pageLabel": "Ujikom 2026 (/ujikom-2026)",
+      "section": "Galeri dokumentasi Ujikom — kartu #4",
+      "title": "Ujikom: Presentasi hasil Laporan SOP",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-27-e7b4b7ae-e4a7-4ce6-b56d-65adb90601f7.jpg",
+      "alt": "Presentasi hasil Laporan SOP."
+    },
+    {
+      "slotKey": "ujikom-2026.foto-5",
+      "page": "ujikom-2026",
+      "pageLabel": "Ujikom 2026 (/ujikom-2026)",
+      "section": "Galeri dokumentasi Ujikom — kartu #5",
+      "title": "Ujikom: Pembuatan Laporan",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-27-939a5ed3-e618-4870-985c-ade43d70b7be.jpg",
+      "alt": "Pembuatan Laporan."
+    },
+    {
+      "slotKey": "ujikom-2026.foto-6",
+      "page": "ujikom-2026",
+      "pageLabel": "Ujikom 2026 (/ujikom-2026)",
+      "section": "Galeri dokumentasi Ujikom — kartu #6",
+      "title": "Ujikom: Suasana Lab Komputer",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-27-b3f3876b-5b96-4b53-950f-e15bbefd6153.jpg",
+      "alt": "Suasana Lab Komputer."
+    },
+    {
+      "slotKey": "ujikom-2026.foto-7",
+      "page": "ujikom-2026",
+      "pageLabel": "Ujikom 2026 (/ujikom-2026)",
+      "section": "Galeri dokumentasi Ujikom — kartu #7",
+      "title": "Ujikom: Penilaian",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-27-9f20195c-5b14-4455-be4d-19ef357b17f1.jpg",
+      "alt": "Penilaian."
+    },
+    {
+      "slotKey": "ujikom-2026.foto-8",
+      "page": "ujikom-2026",
+      "pageLabel": "Ujikom 2026 (/ujikom-2026)",
+      "section": "Galeri dokumentasi Ujikom — kartu #8",
+      "title": "Ujikom: Proses Transaksi",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-27-ab5a1063-1919-4c41-ae75-c4522bd2d434.jpg",
+      "alt": "Proses Transaksi."
+    },
+    {
+      "slotKey": "ujikom-2026.foto-9",
+      "page": "ujikom-2026",
+      "pageLabel": "Ujikom 2026 (/ujikom-2026)",
+      "section": "Galeri dokumentasi Ujikom — kartu #9",
+      "title": "Ujikom: Sesi Foto",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-27-281e79f6-93b0-466a-9cb1-90902bf62a2b.jpg",
+      "alt": "Sesi Foto."
+    },
+    {
+      "slotKey": "ujikom-2026.foto-10",
+      "page": "ujikom-2026",
+      "pageLabel": "Ujikom 2026 (/ujikom-2026)",
+      "section": "Galeri dokumentasi Ujikom — kartu #10",
+      "title": "Ujikom: Sesi Foto",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-27-6e5e5566-b18b-4a98-8857-61def1fb798b.jpg",
+      "alt": "Sesi Foto."
+    },
+    {
+      "slotKey": "tanya-ai.user-avatar",
+      "page": "tanya-ai",
+      "pageLabel": "Tanya AI (/tanya-ai)",
+      "section": "Gelembung percakapan — avatar sisi pengguna (kanan)",
+      "title": "Avatar Pengguna di Tanya AI",
+      "kind": "image",
+      "defaultUrl": "https://api.dicebear.com/7.x/pixel-art/svg?seed=user",
+      "alt": "Avatar Pengguna di Tanya AI"
+    },
+    {
+      "slotKey": "artikel.thumbnail-mengenal-pt-toserba-yogya-tempat-pkl-pemasaran",
+      "page": "artikel",
+      "pageLabel": "Artikel (/artikel)",
+      "section": "Thumbnail daftar & sampul artikel — \"Mengenal PT Toserba Yogya (Yogya Group) dan Menjalin Hubunga\"",
+      "title": "Thumbnail Artikel: Mengenal PT Toserba Yogya & Etika Menjalin Hubungan Baik Saat PKL",
+      "kind": "image",
+      "defaultUrl": "/assets/artikel/yogya-cimanggu-avenue.jpg",
+      "alt": "Gedung Yogya Cimanggu Avenue di Jalan KH Sholeh Iskandar, Kota Bogor"
+    },
+    {
+      "slotKey": "artikel.inline-mengenal-pt-toserba-yogya-tempat-pkl-pemasaran-8",
+      "page": "artikel",
+      "pageLabel": "Artikel (/artikel)",
+      "section": "Isi artikel \"Mengenal PT Toserba Yogya (Yogya Group) dan Menjal\" — gambar pendukung",
+      "title": "Gambar: Gedung ikonik Toserba YOGYA di kawasan Jl. Sunda, Bandung — saksi lahi",
+      "kind": "image",
+      "defaultUrl": "/assets/artikel/toserba-yogya-sunda-bandung.jpg",
+      "alt": "Gambar: Gedung ikonik Toserba YOGYA di kawasan Jl. Sunda, Bandung — saksi lahi"
+    },
+    {
+      "slotKey": "artikel.thumbnail-apa-itu-pkl-dan-alur-pelaksanaannya",
+      "page": "artikel",
+      "pageLabel": "Artikel (/artikel)",
+      "section": "Thumbnail daftar & sampul artikel — \"Apa Itu PKL? Pengertian, Tujuan, dan Alur Pelaksanaannya di \"",
+      "title": "Thumbnail Artikel: Apa Itu PKL dan Bagaimana Alur Pelaksanaannya?",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-24-cec2082c-8c04-4ae2-8006-01ffc260757b.jpg",
+      "alt": "Dokumentasi kegiatan bersama komunitas BDP 2023-2026"
+    },
+    {
+      "slotKey": "artikel.thumbnail-pelayanan-prima-kunci-sukses-ritel-dan-pkl",
+      "page": "artikel",
+      "pageLabel": "Artikel (/artikel)",
+      "section": "Thumbnail daftar & sampul artikel — \"Pelayanan Prima di Dunia Ritel: Bekal Wajib Siswa Pemasaran \"",
+      "title": "Thumbnail Artikel: Pelayanan Prima: Kunci Sukses di Ritel Modern",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-27-b80dac5e-36a5-4d68-8273-5e44bc32e446.jpg",
+      "alt": "Praktik pelayanan prima pada kegiatan Ujikom 2026 BDP"
+    },
+    {
+      "slotKey": "artikel.inline-pelayanan-prima-kunci-sukses-ritel-dan-pkl-4",
+      "page": "artikel",
+      "pageLabel": "Artikel (/artikel)",
+      "section": "Isi artikel \"Pelayanan Prima di Dunia Ritel: Bekal Wajib Siswa \" — gambar pendukung",
+      "title": "Gambar: Ketelitian dalam pencatatan pesanan dan transaksi adalah bagian tak te",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-27-fcf74c9b-78dc-41cc-8451-576dc6282ca6.jpg",
+      "alt": "Gambar: Ketelitian dalam pencatatan pesanan dan transaksi adalah bagian tak te"
+    },
+    {
+      "slotKey": "artikel.thumbnail-mengenal-ujikom-smk-bisnis-daring-pemasaran",
+      "page": "artikel",
+      "pageLabel": "Artikel (/artikel)",
+      "section": "Thumbnail daftar & sampul artikel — \"Mengenal Uji Kompetensi Keahlian (Ujikom) SMK: Bukti Nyata K\"",
+      "title": "Thumbnail Artikel: Mengenal Ujikom SMK & Persiapannya untuk Jurusan BDP",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-27-cf6796c2-c08c-4f91-be68-6fbd23074c18.jpg",
+      "alt": "Uji Kompetensi mengoperasikan mesin kasir di Lab BDP dihadapan penguji eksternal"
+    },
+    {
+      "slotKey": "artikel.inline-mengenal-ujikom-smk-bisnis-daring-pemasaran-8",
+      "page": "artikel",
+      "pageLabel": "Artikel (/artikel)",
+      "section": "Isi artikel \"Mengenal Uji Kompetensi Keahlian (Ujikom) SMK: Buk\" — gambar pendukung",
+      "title": "Gambar: Suasana praktik proses transaksi pada Ujikom 2026 di Lab BDP (Dokument",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/member/2026-04-27-ab5a1063-1919-4c41-ae75-c4522bd2d434.jpg",
+      "alt": "Gambar: Suasana praktik proses transaksi pada Ujikom 2026 di Lab BDP (Dokument"
+    }
+  ]
+}
