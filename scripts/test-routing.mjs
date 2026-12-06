@@ -579,17 +579,16 @@ try {
   // =====================================================================
   {
     assert.equal(readFileSync(join(ROOT, '200.html'), 'utf8'), indexHtml, '200.html harus identik dengan index.html');
-    assert.equal(readFileSync(join(ROOT, '_redirects'), 'utf8').trim(), '/* /index.html 200');
     assert.equal(
-      existsSync(join(ROOT, 'vercel.json')),
+      existsSync(join(ROOT, '_redirects')),
       false,
-      'vercel.json tidak boleh hadir bersamaan dengan _redirects (membuat build Cloudflare gagal)',
+      '_redirects catch-all dilarang: Cloudflare Workers menolak /* /index.html 200 (error 100324 infinite loop)',
     );
     const htaccess = readFileSync(join(ROOT, '.htaccess'), 'utf8');
     assert.match(htaccess, /RewriteCond %\{REQUEST_FILENAME\} !-f/);
     assert.match(htaccess, /RewriteRule \. index\.html \[L\]/);
     assert.doesNotMatch(indexHtml, /(?:src|href)="\/assets\//, 'index.html tidak boleh memakai path /assets/ absolut');
-    pass('Berkas hosting valid: 200.html, _redirects (Netlify/Cloudflare), .htaccess & aset relatif (tanpa konflik vercel.json)');
+    pass('Berkas hosting valid: 404.html, 200.html, .htaccess & aset relatif (tanpa _redirects yang memicu error 100324 di Cloudflare Workers)');
 
     const watched = ['assets/index-B_CSv1h9.js', 'index.html', '200.html', '404.html'];
     const before = Object.fromEntries(watched.map((f) => [f, hashFile(f)]));
