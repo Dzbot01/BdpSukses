@@ -76,8 +76,8 @@ Project: **`https://bsfiluespnzvrsdzkipj.supabase.co`**
 > (99 slot katalog + 4 artikel + pengaturan musik/AI), serta Auth `uri_allow_list`
 > (`https://bdpsukses.*.workers.dev/api/auth/callback` & `http://127.0.0.1:8787/api/auth/callback`)
 > **sudah diterapkan dan lolos uji RLS langsung di Postgres**. Langkah 1 hanya perlu diulang bila
-> membuat ulang project baru. Jika memakai **custom domain** (di luar `bdpsukses.*.workers.dev`),
-> tambahkan `https://<custom-domain>/api/auth/callback` ke *Authentication → URL Configuration → Redirect URLs*.
+> membuat ulang project baru. Custom domain **`https://bdpsukses.my.id`** (dan `www.bdpsukses.my.id`)
+> juga sudah terdaftar sebagai Site URL & Redirect URLs di Supabase Auth.
 
 Di **Supabase Dashboard → SQL Editor**, jalankan berurutan:
 
@@ -97,20 +97,22 @@ menaruh *secret key* di kode klien atau di Git.
 
 ### 2. Aktifkan Login Google di Supabase
 
-1. Di **Google Cloud Console → APIs & Services → Credentials → OAuth Client ID (Web application)**,
-   tambahkan **Authorized redirect URI**:
-   ```text
-   https://bsfiluespnzvrsdzkipj.supabase.co/auth/v1/callback
-   ```
-2. Di **Supabase Dashboard → Authentication → Sign In / Providers → Google**:
-   - Aktifkan Google, masukkan **Client ID** & **Client Secret** dari langkah 1.
-3. Di **Authentication → URL Configuration**:
-   - **Site URL**: `https://<domain-produksi-anda>` (mis. `https://bdpsukses.<akun>.workers.dev` atau custom domain).
-   - **Redirect URLs**: `https://bdpsukses.*.workers.dev/api/auth/callback` dan
-     `http://127.0.0.1:8787/api/auth/callback` sudah terpasang. Bila memakai custom domain,
-     tambahkan `https://<domain-produksi-anda>/api/auth/callback`.
-   - **Add users automatically** di Authentication → Sign In / Up disarankan tetap aktif agar profil
-     user baru otomatis dibuat dengan role `user`.
+> **PENTING — Jangan tertukar antara Google Cloud Console & Supabase!**
+> Alurnya: Browser → `/api/auth/google` → Supabase → Google → **callback Supabase** → **callback Worker**.
+> Google Cloud Console **melarang wildcard (`*`)** dan hanya menerima URL callback Supabase.
+
+| Tempat pengisian | Nama kolom | Nilai yang benar |
+| --- | --- | --- |
+| **Google Cloud Console** → Credentials → OAuth Client ID | **Authorized JavaScript origins** | `https://bdpsukses.my.id` |
+| **Google Cloud Console** → Credentials → OAuth Client ID | **Authorized redirect URIs** *(tanpa `*`)* | `https://bsfiluespnzvrsdzkipj.supabase.co/auth/v1/callback` |
+| **Supabase** → Authentication → URL Configuration | **Site URL** *(sudah diset)* | `https://bdpsukses.my.id` |
+| **Supabase** → Authentication → URL Configuration | **Redirect URLs** *(sudah diset; wildcard diizinkan di sini)* | `https://bdpsukses.my.id/api/auth/callback`, `https://www.bdpsukses.my.id/api/auth/callback`, `https://bdpsukses.*.workers.dev/api/auth/callback`, `http://127.0.0.1:8787/api/auth/callback` |
+
+Langkah manual yang tersisa:
+1. Isi tabel **Google Cloud Console** di atas lalu klik **Save** (perubahan Google dapat memakan 5 menit – beberapa jam).
+2. Di **Supabase Dashboard → Authentication → Sign In / Providers → Google**: aktifkan Google,
+   masukkan **Client ID** & **Client Secret** dari Google Cloud Console, lalu simpan.
+   *(Sign up tetap diizinkan/`disable_signup = false` agar profil user baru otomatis dibuat dengan role `user`.)*
 
 ### 3. Set Cloudflare Secrets (di luar Git)
 
