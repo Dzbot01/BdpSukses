@@ -395,10 +395,32 @@ const DEFAULT_SETTINGS = {
   },
 };
 
+const authSettingsCache = new Map();
+
+/**
+ * Mengecek status provider Google lewat endpoint publik GoTrue `/auth/v1/settings`.
+ * Mengembalikan true/false, atau null bila endpoint tidak dapat dijangkau (jangan memblokir).
+ * Saat nonaktif hanya di-cache 15 detik agar aktivasi di dashboard Supabase cepat terbaca.
+ */
+export async function isGoogleProviderEnabled(cfg) {
+  if (!cfg.configured) return false;
+  const cacheKey = `${cfg.url}|${cfg.publishableKey.slice(-8)}`;
+  const hit = authSettingsCache.get(cacheKey);
+  if (hit && hit.expiresAt > Date.now()) return hit.enabled;
+  try {
+    const data = await sbFetch(cfg, '/auth/v1/settings');
+    const enabled = Boolean(data?.external?.google);
+    authSettingsCache.set(cacheKey, { enabled, expiresAt: Date.now() + (enabled ? 300_000 : 15_000) });
+    return enabled;
+  } catch {
+    return null;
+  }
+}
+
 async function loadPublicConfig(cfg) {
   const settings = structuredClone(DEFAULT_SETTINGS);
   const overrides = {};
-  if (!cfg.configured) return { configured: false, ...settings, assets: overrides };
+  if (!cfg.configured) return { configured: false, googleEnabled: false, ...settings, assets: overrides };
 
   try {
     const rows = await sbFetch(cfg, '/rest/v1/site_settings?key=in.(music,ai_modal,branding)&select=key,value');
@@ -420,7 +442,8 @@ async function loadPublicConfig(cfg) {
     if (!isMissingTableError(err)) console.warn('[config] asset_overrides:', err.message);
   }
 
-  return { configured: true, ...settings, assets: overrides };
+  const googleEnabled = await isGoogleProviderEnabled(cfg);
+  return { configured: true, googleEnabled, ...settings, assets: overrides };
 }
 
 function mapDbArticle(row) {
@@ -497,6 +520,18 @@ async function handleAuthGoogle(request, env) {
   }
 
   const next = safeNextPath(reqUrl.searchParams.get('next') || '/', '/');
+
+  // Cegah pengguna dilempar ke halaman JSON mentah Supabase ("Unsupported provider: provider is not enabled").
+  const googleEnabled = await isGoogleProviderEnabled(cfg);
+  if (googleEnabled === false) {
+    const sep = next.includes('?') ? '&' : '?';
+    const msg = 'Login Google belum aktif di server autentikasi. Admin perlu mengaktifkan Google di Supabase (Authentication → Sign In / Providers → Google) beserta Client ID & Client Secret, lalu coba lagi dalam ±15 detik.';
+    return new Response(null, {
+      status: 302,
+      headers: { Location: `${next}${sep}auth_error=${encodeURIComponent(msg)}`, 'Cache-Control': 'no-store' },
+    });
+  }
+
   const verifier = base64UrlEncode(crypto.getRandomValues(new Uint8Array(32)));
   const challenge = base64UrlEncode(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
   const statePayload = base64UrlEncode(new TextEncoder().encode(JSON.stringify({ v: verifier, n: next, t: Date.now() })));

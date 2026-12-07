@@ -17,7 +17,7 @@ export function GoogleIcon({ size = 20 }) {
 }
 
 export function AuthModal() {
-  const { loginModalOpen, closeLogin, user, authError, supabaseConfigured } = usePortal();
+  const { loginModalOpen, closeLogin, user, authError, supabaseConfigured, config } = usePortal();
 
   useEffect(() => {
     if (!loginModalOpen || typeof document === 'undefined') return undefined;
@@ -66,6 +66,11 @@ export function AuthModal() {
           <div className="bdp-auth-alert is-info">
             Mode pratinjau: koneksi Supabase belum aktif di server. Setelah <code>SUPABASE_PUBLISHABLE_KEY</code> disetel
             di Cloudflare Secrets, tombol Google akan langsung mengarahkan ke halaman login.
+          </div>
+        ) : null}
+        {supabaseConfigured && config?.googleEnabled === false && !authError ? (
+          <div className="bdp-auth-alert is-info" role="status">
+            Login Google sedang belum aktif di server autentikasi. Silakan coba lagi nanti atau hubungi admin.
           </div>
         ) : null}
 

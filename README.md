@@ -153,7 +153,7 @@ node scripts/test-artikel.mjs     # 23 skenario DOM (artikel, auth modal, admin,
 node scripts/test-routing.mjs     # 12 grup routing/SPA root & subfolder + idempotensi build
 
 # Unit/integration test Worker API dengan mock Supabase REST/Auth (tanpa dependensi eksternal)
-node scripts/test-worker.mjs      # 9 skenario (PKCE, CSRF, RLS/role, sanitizer, CRUD, upload)
+node scripts/test-worker.mjs      # 10 skenario (PKCE, CSRF, pre-check Google provider, RLS/role, sanitizer, CRUD, upload)
 
 # Smoke test terhadap runtime Cloudflare Workers asli (workerd via wrangler dev + dry-run)
 node scripts/smoke-worker.mjs
