@@ -72,12 +72,25 @@ npx -y wrangler@4.171.0 dev --port 8787
 
 Project: **`https://bsfiluespnzvrsdzkipj.supabase.co`**
 
+> **Status project `bsfiluespnzvrsdzkipj` (7 Des 2026):** kedua migrasi di bawah, `supabase/seed.sql`
+> (99 slot katalog + 4 artikel + pengaturan musik/AI), serta Auth `uri_allow_list`
+> (`https://bdpsukses.*.workers.dev/api/auth/callback` & `http://127.0.0.1:8787/api/auth/callback`)
+> **sudah diterapkan dan lolos uji RLS langsung di Postgres**. Langkah 1 hanya perlu diulang bila
+> membuat ulang project baru. Jika memakai **custom domain** (di luar `bdpsukses.*.workers.dev`),
+> tambahkan `https://<custom-domain>/api/auth/callback` ke *Authentication → URL Configuration → Redirect URLs*.
+
 Di **Supabase Dashboard → SQL Editor**, jalankan berurutan:
 
 1. `supabase/migrations/20261206000000_init_bdp_portal.sql` — membuat tabel `profiles`,
-   `site_settings`, `site_assets`, `articles`, `article_revisions`, fungsi/trigger RLS, dan bucket
-   Storage `article-media` (idempoten, aman dijalankan ulang).
-2. `supabase/seed.sql` — mengisi 99 slot katalog aset awal + pengaturan default (musik & Tanya AI).
+   `site_settings`, `asset_catalog`, `asset_overrides`, `articles`, `article_revisions`, fungsi/trigger
+   RLS, dan bucket Storage `article-media` (idempoten, aman dijalankan ulang).
+2. `supabase/migrations/20261206010000_grants_and_profile_rls_hardening.sql` — memberikan `GRANT`
+   DML eksplisit untuk `anon`/`authenticated`/`service_role` (project baru tidak selalu mewariskan
+   *default privileges* `SELECT`/`INSERT`/`UPDATE`/`DELETE`), mencabut `TRUNCATE` dari role API,
+   serta mengunci RLS profil (anti-eskalasi role, anti *self-unsuspend*, dan pelindung admin utama
+   di level database).
+3. `supabase/seed.sql` — mengisi 99 slot katalog aset awal + pengaturan default (musik & Tanya AI)
+   + 4 artikel bawaan.
 
 Ambil **Publishable key** (`sb_publishable_...`) di **Project Settings → API Keys**. Jangan pernah
 menaruh *secret key* di kode klien atau di Git.
@@ -93,8 +106,9 @@ menaruh *secret key* di kode klien atau di Git.
    - Aktifkan Google, masukkan **Client ID** & **Client Secret** dari langkah 1.
 3. Di **Authentication → URL Configuration**:
    - **Site URL**: `https://<domain-produksi-anda>` (mis. `https://bdpsukses.<akun>.workers.dev` atau custom domain).
-   - **Redirect URLs**: tambahkan `https://<domain-produksi-anda>/api/auth/callback`
-     (dan `http://127.0.0.1:8787/api/auth/callback` bila ingin mencoba login lokal).
+   - **Redirect URLs**: `https://bdpsukses.*.workers.dev/api/auth/callback` dan
+     `http://127.0.0.1:8787/api/auth/callback` sudah terpasang. Bila memakai custom domain,
+     tambahkan `https://<domain-produksi-anda>/api/auth/callback`.
    - **Add users automatically** di Authentication → Sign In / Up disarankan tetap aktif agar profil
      user baru otomatis dibuat dengan role `user`.
 
