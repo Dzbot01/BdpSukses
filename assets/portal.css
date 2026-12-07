@@ -977,11 +977,85 @@
 @media (min-width: 768px) {
   .bdp-site-header.bdp-header-scrolled { width: calc(100% - 2.5rem); padding: 0.55rem 1.25rem; }
 }
+/* Sidemenu berada di luar <header> (sibling) sehingga position:fixed selalu mengacu ke viewport,
+   tidak ikut terpotong/terpisah oleh backdrop-filter kartu header saat halaman di-scroll. */
+.bdp-sidemenu {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  overscroll-behavior: contain;
+}
+.bdp-sidemenu-head { flex: 0 0 auto; }
 .bdp-sidemenu-nav {
+  flex: 1 1 auto;
+  height: auto !important;
+  min-height: 0;
   padding-bottom: 3.5rem !important;
   scrollbar-width: thin;
 }
 .bdp-sidemenu-nav > ul { padding-bottom: 1rem; }
+.bdp-sidemenu .bdp-nav-link-active {
+  background: #ede9fe !important;
+  color: #5b21b6 !important;
+}
+.bdp-sidemenu .bdp-nav-link-active > span { color: #6d28d9 !important; }
+.bdp-sidemenu .bdp-nav-link-active-dark {
+  background: rgba(139, 92, 246, 0.2) !important;
+  color: #fff !important;
+}
+.bdp-sidemenu .bdp-nav-link-active-dark > span { color: #c4b5fd !important; }
+
+/* Desktop (>=1024px): sidemenu selalu terbuka, selalu putih, dan tidak berubah
+   mengikuti status kartu/transparan header saat scroll. */
+@media (min-width: 1024px) {
+  .bdp-site-header .hamburger,
+  .bdp-sidemenu-close,
+  .bdp-sidemenu-backdrop {
+    display: none !important;
+  }
+  .bdp-sidemenu,
+  .bdp-sidemenu.is-dark {
+    transform: translateX(0) !important;
+    background: #ffffff !important;
+    color: #18181b !important;
+    border-right: 1.5px solid #e4e4e7;
+    box-shadow: none !important;
+  }
+  .bdp-sidemenu.is-dark .bdp-sidemenu-head { border-color: #f3f4f6 !important; }
+  .bdp-sidemenu.is-dark .bdp-sidemenu-title { color: #09090b !important; }
+  .bdp-sidemenu.is-dark .bdp-sidemenu-nav a { color: #374151 !important; }
+  .bdp-sidemenu.is-dark .bdp-sidemenu-nav a:hover {
+    background: #f9fafb !important;
+    color: #09090b !important;
+  }
+  .bdp-sidemenu.is-dark .bdp-sidemenu-nav a > span { color: #9ca3af !important; }
+  .bdp-sidemenu.is-dark .bdp-sidemenu-nav a.bdp-nav-link-active-dark {
+    background: #ede9fe !important;
+    color: #5b21b6 !important;
+  }
+  .bdp-sidemenu.is-dark .bdp-sidemenu-nav a.bdp-nav-link-active-dark > span { color: #6d28d9 !important; }
+  .bdp-sidemenu.is-dark .bdp-sidebar-section-label {
+    border-top-color: #e4e4e7 !important;
+    color: #6d28d9 !important;
+  }
+
+  .bdp-app-shell > main,
+  .bdp-app-shell > footer {
+    margin-left: 18rem;
+  }
+  .bdp-site-header.bdp-header-top {
+    width: calc(100% - 18rem);
+    margin-left: 18rem;
+    margin-right: 0;
+  }
+  .bdp-site-header.bdp-header-scrolled {
+    width: calc(100% - 20.5rem);
+    max-width: 80rem;
+    margin-left: max(calc(18rem + 1.25rem), calc((100% + 18rem - 80rem) / 2));
+    margin-right: auto;
+  }
+}
 .bdp-header-dropdown-divider { height: 1px; margin: 0.35rem 0.5rem; background: #e4e4e7; }
 .bdp-header-dropdown { max-height: min(78vh, 480px); overflow-y: auto; }
 

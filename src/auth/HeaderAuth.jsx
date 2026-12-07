@@ -1,5 +1,6 @@
 /* global j, Oo, Ca */
 import { usePortal } from '../store.jsx';
+import { withBase } from '../mediaInterceptor.js';
 
 const { useState, useRef, useEffect } = j;
 const Link = Oo;
@@ -40,10 +41,17 @@ export function HeaderAuth() {
 
   const initial = (user.name || user.email || 'U').trim().charAt(0).toUpperCase();
   const handleLogout = async () => {
+    if (busy) return;
     setBusy(true);
-    await logout();
-    setBusy(false);
-    setOpen(false);
+    try {
+      await logout();
+    } finally {
+      // Setelah keluar selalu kembali ke Dashboard (Home), dari halaman mana pun.
+      setOpen(false);
+      if (typeof window !== 'undefined') {
+        window.location.assign(withBase('/'));
+      }
+    }
   };
 
   return (
@@ -76,8 +84,6 @@ export function HeaderAuth() {
             <span>{user.email}</span>
           </div>
           <Link to="/profil" role="menuitem" onClick={() => setOpen(false)}>👤 Profil Saya</Link>
-          <Link to="/room-chat" role="menuitem" onClick={() => setOpen(false)}>💬 Room Chat</Link>
-          <Link to="/sorotan" role="menuitem" onClick={() => setOpen(false)}>✨ Sorotan</Link>
           {hasAnyPermission ? (
             <Link to="/kontribusi" role="menuitem" onClick={() => setOpen(false)}>🤝 Kontribusi</Link>
           ) : null}

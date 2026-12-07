@@ -436,7 +436,8 @@ try {
     );
     await waitFor(() => assert.ok(doc.querySelector('main h1')?.textContent.includes('Oops! Halaman tidak ditemukan')), errors, 'NotFoundPage root');
     await waitFor(() => assert.ok(doc.title.startsWith('404')), errors, 'title 404');
-    assert.ok(doc.querySelector('header nav'), 'Navbar tetap tampil di halaman 404');
+    assert.ok(doc.querySelector('header.bdp-site-header') && doc.querySelector('.bdp-sidemenu nav'), 'Header & sidemenu tetap tampil di halaman 404');
+    assert.ok(!doc.querySelector('header .bdp-sidemenu'), 'Sidemenu berada di luar <header> (tidak terpotong backdrop-filter kartu header)');
     assert.ok(doc.querySelector('footer') || doc.body.textContent.includes('BDP'), 'Layout utama tetap utuh di halaman 404');
 
     const homeBtn = [...doc.querySelectorAll('main a')].find((a) => a.textContent.includes('Kembali ke Beranda'));
@@ -633,6 +634,13 @@ try {
     assert.equal(bundleCode.includes('new Date("May 5, 2026 13:00:00")'), false, 'Interval reset lagu hardcoded harus sudah dihapus');
     assert.ok(bundleCode.includes('window.addEventListener("bdp:music-changed",m)'), 'AudioProvider mendengarkan lagu dinamis');
     assert.ok(bundleCode.includes('mk=()=>A.jsx(__BDP_ARTIKEL__.TanyaAiPage,{})'), 'Tanya AI memakai komponen terkustomisasi');
+
+    const portalCss = readFileSync(join(ROOT, 'assets', 'portal.css'), 'utf8');
+    const desktopBlock = portalCss.slice(portalCss.lastIndexOf('@media (min-width: 1024px)'));
+    assert.match(desktopBlock, /\.bdp-sidemenu,\s*\.bdp-sidemenu\.is-dark\s*\{[^}]*transform:\s*translateX\(0\) !important;[^}]*background:\s*#ffffff !important;/, 'Sidemenu desktop selalu terbuka & putih');
+    assert.match(desktopBlock, /\.bdp-app-shell > main,\s*\.bdp-app-shell > footer\s*\{[^}]*margin-left:\s*18rem;/, 'Konten & footer desktop bergeser 18rem di samping sidemenu');
+    assert.match(desktopBlock, /\.bdp-site-header\.bdp-header-top\s*\{[^}]*width:\s*calc\(100% - 18rem\);[^}]*margin-left:\s*18rem;/, 'Header datar desktop sejajar di kanan sidemenu');
+    assert.match(desktopBlock, /\.bdp-site-header\.bdp-header-scrolled\s*\{[^}]*width:\s*calc\(100% - 20\.5rem\);[^}]*margin-left:\s*max\(calc\(18rem \+ 1\.25rem\)/, 'Header kartu desktop sejajar di kanan sidemenu');
 
     const htaccess = readFileSync(join(ROOT, '.htaccess'), 'utf8');
     assert.match(htaccess, /RewriteCond %\{REQUEST_FILENAME\} !-f/);

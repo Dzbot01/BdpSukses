@@ -6,7 +6,7 @@ export {
 export { NotFoundPage } from '../NotFoundPage.jsx';
 export { PortalProvider } from '../store.jsx';
 export { HeaderAuth } from '../auth/HeaderAuth.jsx';
-export { AdminNavItems } from '../auth/AdminNavItems.jsx';
+export { AdminNavItems, SorotanNavIcon, RoomChatNavIcon } from '../auth/AdminNavItems.jsx';
 export { TanyaAiPage } from '../TanyaAiPage.jsx';
 export { ChallengeRoadmap } from '../ChallengeRoadmap.jsx';
 export { PengaturanPage } from '../admin/PengaturanPage.jsx';

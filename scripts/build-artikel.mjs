@@ -37,6 +37,12 @@ const LEGACY_NAV_ANCHOR = '{name:"Kata Kita",path:"/kata-kita",icon:A.jsx(I3,{si
 const NAV_ANCHOR = '{name:"More",path:"/more",icon:A.jsx(b3,{size:20})}';
 const NAV_ITEM =
   '{name:"Artikel",path:"/artikel",icon:A.jsx(__BDP_ARTIKEL__.ArtikelNavIcon,{size:20})}';
+const NAV_ITEM_SOROTAN =
+  '{name:"Sorotan",path:"/sorotan",icon:A.jsx(__BDP_ARTIKEL__.SorotanNavIcon,{size:20})}';
+const NAV_ITEM_ROOM_CHAT =
+  '{name:"Room Chat",path:"/room-chat",icon:A.jsx(__BDP_ARTIKEL__.RoomChatNavIcon,{size:20})}';
+const NAV_EXTRA_ITEMS = [NAV_ITEM, NAV_ITEM_SOROTAN, NAV_ITEM_ROOM_CHAT];
+const NAV_GROUP = NAV_EXTRA_ITEMS.join(',');
 
 const ROUTE_ANCHOR = 'A.jsx(mi,{path:"/ujikom-2026",element:A.jsx(xk,{})})';
 const ROUTE_ITEMS =
@@ -237,16 +243,14 @@ function main() {
     );
   }
 
-  // 2. Letakkan menu "Artikel" di dekat bagian bawah, tepat sebelum More/About.
-  bundle = bundle
-    .split(`,${NAV_ITEM}`)
-    .join('')
-    .split(`${NAV_ITEM},`)
-    .join('');
+  // 2. Letakkan menu Artikel, Sorotan & Room Chat di dekat bagian bawah, tepat sebelum More/About.
+  for (const item of NAV_EXTRA_ITEMS) {
+    bundle = bundle.split(`,${item}`).join('').split(`${item},`).join('');
+  }
   if (bundle.includes(LEGACY_NAV_ANCHOR) && !bundle.includes(NAV_ANCHOR)) {
-    bundle = replaceOnce(bundle, LEGACY_NAV_ANCHOR, `${LEGACY_NAV_ANCHOR},${NAV_ITEM}`, 'Sidebar nav (legacy)');
+    bundle = replaceOnce(bundle, LEGACY_NAV_ANCHOR, `${LEGACY_NAV_ANCHOR},${NAV_GROUP}`, 'Sidebar nav (legacy)');
   } else {
-    bundle = replaceOnce(bundle, NAV_ANCHOR, `${NAV_ITEM},${NAV_ANCHOR}`, 'Sidebar nav (before More/About)');
+    bundle = replaceOnce(bundle, NAV_ANCHOR, `${NAV_GROUP},${NAV_ANCHOR}`, 'Sidebar nav (before More/About)');
   }
 
   // 3. Tambahkan rute /artikel dan /artikel/:slug.
@@ -298,6 +302,14 @@ function main() {
       'A.jsx(fR,{})]})]})})}Cw.createRoot',
       'A.jsx(fR,{})]})]})})})}Cw.createRoot',
       'App root close PortalProvider',
+    );
+  }
+  if (!bundle.includes('bdp-app-shell min-h-screen')) {
+    bundle = replaceOnce(
+      bundle,
+      'className:"min-h-screen font-cartoon text-black bg-[#f8fafc]"',
+      'className:"bdp-app-shell min-h-screen font-cartoon text-black bg-[#f8fafc]"',
+      'App shell class',
     );
   }
 
@@ -374,6 +386,53 @@ function main() {
       'className:"sticky top-0 z-50 bg-white border-b-2 border-gray-200 px-4 py-2 md:py-4 shadow-sm"',
       'className:"bdp-site-header sticky top-0 z-50 px-4 py-2 md:py-3 "+(__bdpScrolled?"bdp-header-scrolled":"bdp-header-top")+(!__bdpScrolled&&__bdpPathname==="/kata-kita"?" is-on-dark":"")',
       'Header dynamic className',
+    );
+  }
+  // Sidemenu & backdrop dikeluarkan dari <header> agar position:fixed tidak terjebak
+  // containing-block backdrop-filter saat header berubah menjadi kartu saat scroll.
+  if (!navSegment.includes('bdp-sidemenu fixed top-0')) {
+    navSegment = replaceOnce(
+      navSegment,
+      'return j.useEffect(()=>{if(typeof window>"u")return;const __onScroll=',
+      'return j.useEffect(()=>{if(typeof document>"u"||!document.body||!n||window.matchMedia("(min-width: 1024px)").matches)return;const __prevOverflow=document.body.style.overflow;document.body.style.overflow=__prevOverflow;return()=>{if(typeof document<"u"&&document.body)document.body.style.overflow=__prevOverflow}},[n]),' +
+        'j.useEffect(()=>{if(typeof window>"u")return;const __onScroll=',
+      'Sidemenu mobile scroll lock',
+    );
+    navSegment = replaceOnce(
+      navSegment,
+      'A.jsx("header",{className:"bdp-site-header ',
+      'A.jsxs(A.Fragment,{children:[A.jsx("header",{className:"bdp-site-header ',
+      'Header Fragment open',
+    );
+    navSegment = replaceOnce(
+      navSegment,
+      'children:t?A.jsx(W3,{size:28}):A.jsx(Y3,{size:28})})]}),A.jsxs("div",{className:`fixed top-0 left-0 h-full w-72 z-[60] shadow-2xl transition-all duration-200 ${n?"translate-x-0":"-translate-x-full"} ${r?"bg-[#0a0a0a]":"bg-white"}`',
+      'children:t?A.jsx(W3,{size:28}):A.jsx(Y3,{size:28})})]})]})}),A.jsxs("div",{className:`bdp-sidemenu fixed top-0 left-0 h-full w-72 z-[60] shadow-2xl transition-all duration-200 ${n?"translate-x-0":"-translate-x-full"} ${r?"is-dark bg-[#0a0a0a]":"bg-white"}`',
+      'Sidemenu sibling of header',
+    );
+    navSegment = replaceOnce(
+      navSegment,
+      'className:`p-6 border-b flex items-center justify-between ${r?"border-gray-800":"border-gray-100"}`',
+      'className:`bdp-sidemenu-head p-6 border-b flex items-center justify-between ${r?"border-gray-800":"border-gray-100"}`',
+      'Sidemenu head class',
+    );
+    navSegment = replaceOnce(
+      navSegment,
+      'className:`font-black text-lg ${r?"text-white":"text-black"}`',
+      'className:`bdp-sidemenu-title font-black text-lg ${r?"text-white":"text-black"}`',
+      'Sidemenu title class',
+    );
+    navSegment = replaceOnce(
+      navSegment,
+      'A.jsx("button",{onClick:()=>a(!1),className:`p-1 rounded-lg transition-colors',
+      'A.jsx("button",{onClick:()=>a(!1),"aria-label":"Tutup menu",className:`bdp-sidemenu-close p-1 rounded-lg transition-colors',
+      'Sidemenu close button class',
+    );
+    navSegment = replaceOnce(
+      navSegment,
+      'n&&A.jsx("div",{className:"fixed inset-0 bg-black/20 z-[55]",onClick:()=>a(!1)})]})})}',
+      'n&&A.jsx("div",{className:"bdp-sidemenu-backdrop fixed inset-0 bg-black/20 z-[55]",onClick:()=>a(!1)})]})}',
+      'Header Fragment close & backdrop',
     );
   }
   if (navSegment.includes('className:"p-4 overflow-y-auto h-[calc(100%-80px)] no-scrollbar"')) {
