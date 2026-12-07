@@ -54,6 +54,10 @@ function mockFetchInstaller() {
     const authHeader = String(init.headers?.Authorization || '');
 
     // --- Supabase Auth ---
+    if (url.pathname === '/auth/v1/settings') {
+      if (url.host === 'google-off.supabase.co') return Response.json({ external: { google: false } });
+      return Response.json({ external: { google: true } });
+    }
     if (url.pathname === '/auth/v1/user') {
       if (authHeader === 'Bearer admin-jwt') return Response.json(ADMIN_AUTH);
       if (authHeader === 'Bearer user-jwt') return Response.json(USER_AUTH);
@@ -361,6 +365,30 @@ try {
     });
     assert.equal(bad.status, 400);
     pass('Unggah media admin menerima gambar valid ke bucket article-media & menolak tipe berbahaya');
+  }
+
+  // 9. Pre-check provider Google: tidak pernah melempar user ke halaman JSON mentah Supabase
+  {
+    const offEnv = { ...BASE_ENV, SUPABASE_URL: 'https://google-off.supabase.co' };
+    const cfgOff = await (await call('/api/config', { env: offEnv })).json();
+    assert.equal(cfgOff.googleEnabled, false);
+
+    const gOff = await call('/api/auth/google?next=/artikel', { env: offEnv });
+    assert.equal(gOff.status, 302);
+    const locOff = gOff.headers.get('Location');
+    assert.ok(locOff.startsWith('/artikel?auth_error='), `harus kembali ke situs dengan auth_error, dapat: ${locOff}`);
+    assert.ok(decodeURIComponent(locOff).includes('Login Google belum aktif'));
+
+    const onEnv = { ...BASE_ENV, SUPABASE_URL: 'https://google-on.supabase.co' };
+    const cfgOn = await (await call('/api/config', { env: onEnv })).json();
+    assert.equal(cfgOn.googleEnabled, true);
+    const gOn = await call('/api/auth/google?next=/artikel', { env: onEnv });
+    assert.equal(gOn.status, 302);
+    assert.ok(gOn.headers.get('Location').startsWith('https://google-on.supabase.co/auth/v1/authorize?'));
+
+    const cfgDefault = await (await call('/api/config')).json();
+    assert.equal(cfgDefault.googleEnabled, true);
+    pass('Pre-check provider Google: saat OFF dialihkan kembali ke modal situs dengan auth_error ramah; saat ON diteruskan ke OAuth');
   }
 
   console.log(results.join('\n'));
