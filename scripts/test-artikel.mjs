@@ -63,6 +63,18 @@ const NORMAL_USER = {
   avatar: '',
   role: 'user',
   status: 'active',
+  permissions: { canWrite: false, canEdit: false, canUpload: false, hasAny: false },
+  profile: { headline: '', bio: '', occupation: '', bannerUrl: '', links: [], customized: false },
+};
+const PERMITTED_USER = {
+  id: '33333333-3333-4333-8333-333333333333',
+  email: 'kontributor@gmail.com',
+  name: 'Kontributor BDP',
+  avatar: '',
+  role: 'user',
+  status: 'active',
+  permissions: { canWrite: true, canEdit: true, canUpload: true, hasAny: true },
+  profile: { headline: 'Alumni BDP 2026', bio: 'Suka ritel.', occupation: 'Admin E-Commerce', bannerUrl: '', links: [], customized: true },
 };
 
 async function waitFor(fn, label = 'kondisi DOM', timeout = 3000) {
@@ -84,6 +96,68 @@ function jsonResponse(data, status = 200) {
     json: async () => data,
     text: async () => JSON.stringify(data),
   };
+}
+
+/** Stub konteks WebGL2 no-op agar efek Three.js/OGL (mis. /ujikom-2026) aman di jsdom tanpa GPU. */
+function createWebGLStub(canvas) {
+  const constMap = Object.create(null);
+  const reverseMap = Object.create(null);
+  let nextConst = 1000;
+  const getConst = (name) => {
+    if (!(name in constMap)) {
+      constMap[name] = nextConst;
+      reverseMap[nextConst] = name;
+      nextConst += 1;
+    }
+    return constMap[name];
+  };
+  const target = {
+    canvas,
+    drawingBufferWidth: 800,
+    drawingBufferHeight: 600,
+    getContextAttributes: () => ({
+      alpha: true, depth: true, stencil: false, antialias: false,
+      premultipliedAlpha: true, preserveDrawingBuffer: false,
+    }),
+    isContextLost: () => false,
+    getExtension: () => null,
+    getSupportedExtensions: () => [],
+    getParameter: (p) => {
+      const name = reverseMap[p] || '';
+      if (name === 'VERSION') return 'WebGL 2.0 (jsdom)';
+      if (name === 'SHADING_LANGUAGE_VERSION') return 'WebGL GLSL ES 3.00';
+      if (name === 'RENDERER' || name === 'UNMASKED_RENDERER_WEBGL') return 'jsdom';
+      if (name === 'VENDOR' || name === 'UNMASKED_VENDOR_WEBGL') return 'jsdom';
+      if (name.includes('RANGE')) return new Float32Array([1, 1024]);
+      if (name.includes('BITS')) return 8;
+      if (name.includes('MAX_')) return 16;
+      return 0;
+    },
+    getShaderPrecisionFormat: () => ({ rangeMin: 127, rangeMax: 127, precision: 23 }),
+    getShaderParameter: (_s, p) => reverseMap[p] === 'COMPILE_STATUS',
+    getProgramParameter: (_s, p) => reverseMap[p] === 'LINK_STATUS',
+    getShaderInfoLog: () => '',
+    getProgramInfoLog: () => '',
+    getError: () => 0,
+    checkFramebufferStatus: () => getConst('FRAMEBUFFER_COMPLETE'),
+    getUniformLocation: () => ({}),
+    getAttribLocation: () => 0,
+    createBuffer: () => ({}), createTexture: () => ({}), createProgram: () => ({}),
+    createShader: () => ({}), createFramebuffer: () => ({}), createRenderbuffer: () => ({}),
+    createVertexArray: () => ({}), createQuery: () => ({}), createSampler: () => ({}),
+    createTransformFeedback: () => ({}),
+    getInternalformatParameter: () => new Int32Array([4]),
+    getBufferParameter: () => 0,
+    isEnabled: () => false,
+  };
+  return new Proxy(target, {
+    get(t, prop) {
+      if (prop in t) return t[prop];
+      if (typeof prop === 'string' && /^[A-Z][A-Z0-9_]*$/.test(prop)) return getConst(prop);
+      return () => {};
+    },
+    set(t, prop, v) { t[prop] = v; return true; },
+  });
 }
 
 function createApp(pathname, { user = null, configOverrides = {}, mockApi } = {}) {
@@ -113,7 +187,12 @@ function createApp(pathname, { user = null, configOverrides = {}, mockApi } = {}
       });
       window.scrollTo = () => {};
       window.HTMLElement.prototype.scrollIntoView = () => {};
-      window.HTMLCanvasElement.prototype.getContext = () => null;
+      window.HTMLCanvasElement.prototype.getContext = function (type) {
+        if (String(type).startsWith('webgl') || type === 'experimental-webgl') return createWebGLStub(this);
+        return null;
+      };
+      window.WebGL2RenderingContext = window.WebGL2RenderingContext || function () {};
+      window.WebGLRenderingContext = window.WebGLRenderingContext || function () {};
       window.HTMLMediaElement.prototype.play = () => Promise.resolve();
       window.HTMLMediaElement.prototype.pause = () => {};
       window.HTMLMediaElement.prototype.load = () => {};
@@ -121,17 +200,19 @@ function createApp(pathname, { user = null, configOverrides = {}, mockApi } = {}
       window.prompt = () => null;
 
       const baseConfig = { configured: Boolean(user || Object.keys(configOverrides).length), ...configOverrides };
-      window.fetch = async (input) => {
+      window.fetch = async (input, init = {}) => {
         const url = String(typeof input === 'string' ? input : input.url);
         const u = new URL(url, 'http://localhost:4173');
         if (mockApi) {
-          const custom = await mockApi(u);
+          const custom = await mockApi(u, init);
           if (custom) return custom;
         }
         if (u.pathname === '/api/config') return jsonResponse(baseConfig);
         if (u.pathname === '/api/auth/me') return jsonResponse({ user });
         if (u.pathname === '/api/articles') {
-          if (u.searchParams.get('all') === '1' && user?.role !== 'admin') return jsonResponse({ error: 'Akses khusus admin.' }, 403);
+          if (u.searchParams.get('all') === '1' && user?.role !== 'admin' && !user?.permissions?.hasAny) {
+            return jsonResponse({ error: 'Memerlukan izin menulis/mengedit.' }, 403);
+          }
           return jsonResponse({ configured: baseConfig.configured, items: [] });
         }
         if (u.pathname.startsWith('/api/articles/')) return jsonResponse({ configured: true, item: null });
@@ -165,15 +246,215 @@ function createApp(pathname, { user = null, configOverrides = {}, mockApi } = {}
   return dom;
 }
 
+async function closeDom(dom) {
+  await sleep(60);
+  dom.window.close();
+}
+
 function click(window, el) {
   assert.ok(el, 'Elemen yang diklik harus ada');
   el.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }));
 }
 
 function setInput(window, el, value) {
-  const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+  const tag = el.tagName;
+  const proto = tag === 'TEXTAREA'
+    ? window.HTMLTextAreaElement.prototype
+    : tag === 'SELECT'
+      ? window.HTMLSelectElement.prototype
+      : window.HTMLInputElement.prototype;
+  const setter = Object.getOwnPropertyDescriptor(proto, 'value').set;
   setter.call(el, value);
-  el.dispatchEvent(new window.Event('input', { bubbles: true }));
+  el.dispatchEvent(new window.Event(tag === 'SELECT' ? 'change' : 'input', { bubbles: true }));
+}
+
+function createCommunityMock(initialUser) {
+  const state = {
+    currentUser: initialUser ? JSON.parse(JSON.stringify(initialUser)) : null,
+    contributions: [],
+    lastContributionBody: null,
+    lastUserPatch: null,
+    rooms: [
+      {
+        id: '44444444-4444-4444-8444-444444444441',
+        name: 'Nongkrong Alumni',
+        isPrivate: false, maxMembers: 20, memberCount: 2, isFull: false,
+        creatorId: PERMITTED_USER.id, creatorName: 'Kontributor BDP', creatorAvatar: '',
+        createdAt: '2026-12-06T08:00:00Z', isMember: false, isCreator: false,
+        previewMembers: [{ id: PERMITTED_USER.id, name: 'Kontributor BDP', avatar: '' }],
+        members: [
+          { id: PERMITTED_USER.id, name: 'Kontributor BDP', avatar: '', isCreator: true },
+          { id: NORMAL_USER.id, name: 'Siswa BDP', avatar: '', isCreator: false },
+        ],
+        messages: [],
+      },
+      {
+        id: '44444444-4444-4444-8444-444444444442',
+        name: 'Panitia Reuni Privat',
+        isPrivate: true, pin: '654321', maxMembers: 5, memberCount: 1, isFull: false,
+        creatorId: PERMITTED_USER.id, creatorName: 'Kontributor BDP', creatorAvatar: '',
+        createdAt: '2026-12-06T09:00:00Z', isMember: false, isCreator: false,
+        previewMembers: [{ id: PERMITTED_USER.id, name: 'Kontributor BDP', avatar: '' }],
+        members: [{ id: PERMITTED_USER.id, name: 'Kontributor BDP', avatar: '', isCreator: true }],
+        messages: [],
+      },
+    ],
+    highlights: [
+      {
+        userId: PERMITTED_USER.id,
+        kind: 'image',
+        title: 'Momen Sidang 2026',
+        body: 'Alhamdulillah lulus semua!',
+        mediaUrl: 'https://cdn.example.com/sidang.jpg',
+        threadItems: [],
+        createdAt: '2026-12-06T07:00:00Z',
+        updatedAt: '2026-12-06T07:00:00Z',
+        author: { id: PERMITTED_USER.id, name: 'Kontributor BDP', avatar: '', headline: 'Alumni BDP 2026' },
+      },
+    ],
+    adminUsers: [
+      { id: ADMIN_USER.id, email: ADMIN_USER.email, full_name: 'Servindo Admin', avatar_url: '', role: 'admin', status: 'active', can_write: false, can_edit: false, can_upload: false, last_sign_in_at: '2026-12-06T08:00:00Z', articleCount: 2, isPrimaryAdmin: true },
+      { id: NORMAL_USER.id, email: NORMAL_USER.email, full_name: 'Siswa BDP', avatar_url: '', role: 'user', status: 'active', can_write: false, can_edit: false, can_upload: false, last_sign_in_at: '2026-12-05T08:00:00Z', articleCount: 0, isPrimaryAdmin: false },
+    ],
+  };
+
+  const roomSummary = (r) => {
+    const { pin, messages, members, ...rest } = r;
+    return {
+      ...rest,
+      memberCount: members.length,
+      isFull: members.length >= r.maxMembers,
+      isMember: Boolean(state.currentUser && members.some((m) => m.id === state.currentUser.id)),
+      isCreator: state.currentUser?.id === r.creatorId,
+      previewMembers: members.slice(0, 6).map((m) => ({ id: m.id, name: m.name, avatar: m.avatar || '' })),
+    };
+  };
+
+  const mockApi = async (u, init = {}) => {
+    const method = String(init.method || 'GET').toUpperCase();
+    const body = init.body ? JSON.parse(init.body) : null;
+    const me = state.currentUser;
+    const p = u.pathname;
+
+    if (p === '/api/auth/me') return jsonResponse({ user: me ? { ...me, profile: me.profile ? { ...me.profile } : undefined } : null });
+    if (p === '/api/profile') {
+      if (method === 'GET') return jsonResponse({ profile: me });
+      if (method === 'PUT') {
+        me.name = body.name;
+        me.profile = { ...me.profile, ...body, customized: true };
+        return jsonResponse({ ok: true, profile: { id: me.id, name: me.name, avatar: me.avatar, ...me.profile } });
+      }
+    }
+    if (p === '/api/contributions') {
+      if (method === 'GET') {
+        const sukses = state.contributions.filter((c) => c.status === 'sukses');
+        return jsonResponse({
+          stats: {
+            total: state.contributions.length,
+            sukses: sukses.length,
+            proses: state.contributions.length - sukses.length,
+            comVotes: state.contributions.filter((c) => c.domainChoice === 'com').length,
+            myidVotes: state.contributions.filter((c) => c.domainChoice === 'myid').length,
+            suksesAmount: sukses.reduce((s, c) => s + c.amount, 0),
+          },
+          wall: sukses.map((c) => ({ donorName: c.donorName, domainChoice: c.domainChoice, confirmedAt: c.confirmedAt })),
+          mine: state.contributions.filter((c) => c.userId === me?.id),
+          all: me?.role === 'admin' && u.searchParams.get('all') === '1' ? state.contributions : null,
+        });
+      }
+      if (method === 'POST') {
+        state.lastContributionBody = body;
+        const item = {
+          id: `55555555-5555-4555-8555-${String(state.contributions.length + 1).padStart(12, '0')}`,
+          userId: me.id, donorName: body.donorName, domainChoice: body.domainChoice,
+          amount: body.domainChoice === 'com' ? 3111 : body.amount, note: body.note || '',
+          status: 'proses', createdAt: '2026-12-06T10:00:00Z', confirmedAt: null, user: { name: me.name },
+        };
+        state.contributions.unshift(item);
+        return jsonResponse({ ok: true, item }, 201);
+      }
+    }
+    const contribMatch = p.match(/^\/api\/contributions\/([^/]+)$/);
+    if (contribMatch && method === 'PATCH') {
+      const item = state.contributions.find((c) => c.id === contribMatch[1]);
+      item.status = body.status;
+      item.confirmedAt = body.status === 'sukses' ? '2026-12-06T10:05:00Z' : null;
+      return jsonResponse({ ok: true, item });
+    }
+    if (p === '/api/admin/users' && method === 'GET') {
+      const permitted = state.adminUsers.filter((x) => x.role === 'admin' || x.can_write || x.can_edit || x.can_upload).length;
+      return jsonResponse({
+        items: state.adminUsers, total: state.adminUsers.length, page: 1, perPage: 15,
+        stats: { totalUsers: state.adminUsers.length, totalAdmins: 1, activeLast7Days: 2, permittedUsers: permitted },
+      });
+    }
+    const userMatch = p.match(/^\/api\/admin\/users\/([^/]+)$/);
+    if (userMatch && method === 'PATCH') {
+      state.lastUserPatch = body;
+      const row = state.adminUsers.find((x) => x.id === userMatch[1]);
+      if (body.canWrite !== undefined) row.can_write = body.canWrite;
+      if (body.canEdit !== undefined) row.can_edit = body.canEdit;
+      if (body.canUpload !== undefined) row.can_upload = body.canUpload;
+      return jsonResponse({ ok: true, item: row });
+    }
+    if (p === '/api/rooms' && method === 'GET') {
+      return jsonResponse({ items: state.rooms.map(roomSummary), total: state.rooms.length });
+    }
+    if (p === '/api/rooms' && method === 'POST') {
+      const id = '44444444-4444-4444-8444-444444444499';
+      state.rooms.unshift({
+        id, name: body.name, isPrivate: body.isPrivate, pin: body.pin, maxMembers: body.maxMembers,
+        creatorId: me.id, creatorName: me.name, creatorAvatar: '', createdAt: '2026-12-06T11:00:00Z',
+        members: [{ id: me.id, name: me.name, avatar: '', isCreator: true }], messages: [],
+      });
+      return jsonResponse({ ok: true, id }, 201);
+    }
+    const joinMatch = p.match(/^\/api\/rooms\/([^/]+)\/join$/);
+    if (joinMatch && method === 'POST') {
+      const room = state.rooms.find((r) => r.id === joinMatch[1]);
+      if (!room) return jsonResponse({ error: 'Room sudah ditutup.' }, 404);
+      if (room.isPrivate && room.pin !== body.pin) return jsonResponse({ error: 'PIN salah. Periksa kembali 6 digit PIN room.' }, 401);
+      if (!room.members.some((m) => m.id === me.id)) room.members.push({ id: me.id, name: me.name, avatar: '', isCreator: false });
+      return jsonResponse({ ok: true, joined: true });
+    }
+    const closeMatch = p.match(/^\/api\/rooms\/([^/]+)\/close$/);
+    if (closeMatch && method === 'POST') {
+      const room = state.rooms.find((r) => r.id === closeMatch[1]);
+      room.messages = [];
+      room.members = [];
+      state.rooms = state.rooms.filter((r) => r.id !== closeMatch[1]);
+      return jsonResponse({ ok: true, deletedHistory: true });
+    }
+    const msgMatch = p.match(/^\/api\/rooms\/([^/]+)\/messages$/);
+    if (msgMatch && method === 'POST') {
+      const room = state.rooms.find((r) => r.id === msgMatch[1]);
+      const item = { id: `66666666-6666-4666-8666-${String(room.messages.length + 1).padStart(12, '0')}`, roomId: room.id, userId: me.id, body: body.body, createdAt: '2026-12-06T11:01:00Z', authorName: me.name, authorAvatar: '' };
+      room.messages.push(item);
+      return jsonResponse({ ok: true, item }, 201);
+    }
+    const roomMatch = p.match(/^\/api\/rooms\/([^/]+)$/);
+    if (roomMatch && method === 'GET') {
+      const room = state.rooms.find((r) => r.id === roomMatch[1]);
+      if (!room) return jsonResponse({ error: 'Room ini sudah ditutup / dibubarkan.', code: 'ROOM_CLOSED' }, 404);
+      const summary = roomSummary(room);
+      const canRead = summary.isMember || me?.role === 'admin';
+      return jsonResponse({ room: { ...summary, members: room.members, canRead }, messages: canRead ? room.messages : [] });
+    }
+    if (p === '/api/highlights') {
+      if (method === 'GET') {
+        return jsonResponse({ items: state.highlights, total: state.highlights.length, mine: state.highlights.find((h) => h.userId === me?.id) || null });
+      }
+      if (method === 'POST') {
+        if (state.highlights.some((h) => h.userId === me.id)) return jsonResponse({ error: 'Setiap pengguna hanya dapat memiliki 1 Sorotan.' }, 409);
+        const item = { userId: me.id, ...body, createdAt: '2026-12-06T12:00:00Z', updatedAt: '2026-12-06T12:00:00Z', author: { id: me.id, name: me.name, avatar: '', headline: '' } };
+        state.highlights.unshift(item);
+        return jsonResponse({ ok: true, item }, 201);
+      }
+    }
+    return null;
+  };
+
+  return { state, mockApi };
 }
 
 try {
@@ -270,7 +551,7 @@ try {
     click(window, doc.querySelector('header a[href="/"]'));
     await waitFor(() => assert.equal(doc.title, 'BDP 2023-2026 Community || The End Version'), 'title kembali asli');
     pass('Kembali ke Home memulihkan document.title asli');
-    dom.window.close();
+    await closeDom(dom);
   }
 
   // =========================================================================
@@ -282,7 +563,7 @@ try {
     await waitFor(() => assert.ok(doc.querySelector('main h1')?.textContent.includes('Apa Itu PKL?')), 'artikel PKL');
     assert.equal(doc.querySelectorAll('.bdp-ed-step').length, 7);
     pass('Deep-link artikel PKL menampilkan pengertian, tujuan & 7 tahap alur pelaksanaan');
-    dom.window.close();
+    await closeDom(dom);
   }
 
   for (const [slug, expected] of [
@@ -294,7 +575,7 @@ try {
     await waitFor(() => assert.ok(doc.querySelector('main h1')?.textContent.includes(expected)), slug);
     assert.ok(doc.querySelectorAll('.bdp-ed-figure img').length >= 1);
     pass(`Deep-link /artikel/${slug} tampil lengkap dengan gambar dokumentasi`);
-    dom.window.close();
+    await closeDom(dom);
   }
 
   {
@@ -303,7 +584,7 @@ try {
     await waitFor(() => assert.ok(doc.body.textContent.includes('Artikel tidak ditemukan')), '404 artikel');
     assert.ok(doc.querySelector('.bdp-ed-empty a[href="/artikel"]'));
     pass('Slug tidak dikenal menampilkan state "Artikel tidak ditemukan" tanpa crash');
-    dom.window.close();
+    await closeDom(dom);
   }
 
   // =========================================================================
@@ -315,7 +596,7 @@ try {
     await waitFor(() => assert.ok(doc.body.textContent.includes('Masuk sebagai Admin')), 'gerbang tamu');
     assert.ok(!(doc.querySelector('.bdp-asset-list')));
     pass('Tamu yang membuka /admin/pengaturan diarahkan ke layar "Masuk sebagai Admin"');
-    dom.window.close();
+    await closeDom(dom);
   }
 
   {
@@ -325,7 +606,7 @@ try {
     assert.ok(doc.querySelector('.bdp-header-user-trigger')?.textContent.includes('User'));
     assert.ok(!(doc.querySelector('.bdp-sidebar-section-label')), 'Menu Admin Panel tidak muncul untuk role user');
     pass('User biasa melihat badge "User", tanpa menu Admin Panel, dan ditolak (403) dari /admin/users');
-    dom.window.close();
+    await closeDom(dom);
   }
 
   {
@@ -346,7 +627,7 @@ try {
     assert.ok(doc.querySelector('.bdp-asset-location')?.textContent.includes('Members (/members)'));
     assert.ok(doc.querySelector('.bdp-asset-location')?.textContent.includes('Daftar anggota kelas'));
     pass('Filter halaman Members di Pengaturan menampilkan 41 foto anggota beserta judul & letaknya');
-    dom.window.close();
+    await closeDom(dom);
   }
 
   {
@@ -368,7 +649,7 @@ try {
     await waitFor(() => assert.ok(doc.querySelector('.bdp-editor-preview-shell h1')?.textContent.includes('Strategi Merchandising')), 'pratinjau editorial');
     assert.equal(doc.querySelectorAll('.bdp-editor-preview-shell h2').length, 1);
     pass('Buat Artikel: ribbon Word, slug otomatis, Daftar Isi otomatis dari H2/H3 & Pratinjau Editorial berfungsi');
-    dom.window.close();
+    await closeDom(dom);
   }
 
   {
@@ -381,7 +662,7 @@ try {
     const jadikanAdminBtn = [...doc.querySelectorAll('.bdp-row-actions button')].find((b) => b.textContent === 'Jadikan Admin');
     assert.ok(jadikanAdminBtn, 'Tombol ubah role tersedia untuk user biasa');
     pass('Data User menampilkan 4 statistik, tabel user, kunci Admin Utama & aksi ubah role');
-    dom.window.close();
+    await closeDom(dom);
   }
 
   // =========================================================================
@@ -409,7 +690,7 @@ try {
     assert.equal(doc.querySelector('.bdp-ai-quick button')?.textContent, 'Tips PKL di Yogya');
     assert.equal(doc.querySelector('.bdp-ai-page').style.getPropertyValue('--ai-accent'), '#7c3aed');
     pass('Kustomisasi modal AI dari Pengaturan diterapkan live di /tanya-ai (judul, nama, sapaan, warna, placeholder, saran)');
-    dom.window.close();
+    await closeDom(dom);
   }
 
   {
@@ -434,7 +715,7 @@ try {
     await sleep(1150);
     assert.ok(doc.querySelector('audio')?.getAttribute('src')?.includes('lagu-baru.mp3'), 'Lagu tidak direset setelah >1 detik');
     pass('Interceptor aset mengganti logo header & foto anggota live; lagu dari Pengaturan aktif tanpa reset interval');
-    dom.window.close();
+    await closeDom(dom);
   }
 
   // =========================================================================
@@ -445,7 +726,319 @@ try {
     const doc = dom.window.document;
     await waitFor(() => assert.ok(doc.body.textContent.includes(expected)), `regresi ${route}`);
     pass(`Regresi: halaman ${route} tetap berfungsi normal`);
-    dom.window.close();
+    await closeDom(dom);
+  }
+
+  // =========================================================================
+  // F. Header adaptif scroll, logo SMK Globin, urutan menu & sidemenu
+  // =========================================================================
+  {
+    const dom = createApp('/');
+    const { window } = dom;
+    const doc = window.document;
+    await waitFor(() => assert.ok(doc.body.textContent.includes('Building Dreams Together')), 'Home render F');
+
+    const header = doc.querySelector('header.bdp-site-header');
+    assert.ok(header.className.includes('bdp-header-top'), 'Header di scrollY=0 datar tanpa kartu');
+    assert.ok(!header.className.includes('bdp-header-scrolled'));
+    await waitFor(() => assert.equal(doc.querySelector('header img[alt="BDP Logo"]')?.getAttribute('src'), '/assets/portal/logo-smk-globin.png'), 'logo SMK Globin default');
+    assert.equal(doc.querySelector('link[rel="icon"]')?.getAttribute('href'), '/favicon.png', 'favicon default');
+    assert.ok(doc.querySelector('nav.bdp-sidemenu-nav'), 'Sidemenu memiliki kelas padding bawah');
+
+    const navLabels = [...doc.querySelectorAll('nav a')].map((a) => a.textContent.trim());
+    const idxArtikel = navLabels.indexOf('Artikel');
+    const idxMore = navLabels.indexOf('More');
+    const idxAbout = navLabels.indexOf('About');
+    assert.ok(idxArtikel > navLabels.indexOf('Memo'), 'Artikel berada di dekat bagian bawah');
+    assert.equal(idxMore, idxArtikel + 1, 'Artikel tepat sebelum More');
+    assert.equal(idxAbout, idxMore + 1, 'Artikel berada sebelum About');
+
+    Object.defineProperty(window, 'scrollY', { value: 140, configurable: true, writable: true });
+    window.dispatchEvent(new window.Event('scroll'));
+    await waitFor(() => assert.ok(header.className.includes('bdp-header-scrolled')), 'header jadi kartu transparan saat scroll');
+
+    window.scrollY = 0;
+    window.dispatchEvent(new window.Event('scroll'));
+    await waitFor(() => assert.ok(header.className.includes('bdp-header-top')), 'header kembali datar di puncak');
+    pass('Header datar di scrollY=0 → kartu transparan saat scroll; logo SMK Globin + favicon aktif; Artikel sebelum More/About');
+    await closeDom(dom);
+  }
+
+  // =========================================================================
+  // G. Kata Kita tanpa animasi background & Challenge Success roadmap transparan
+  // =========================================================================
+  {
+    const dom = createApp('/kata-kita');
+    const { window } = dom;
+    const doc = window.document;
+    await waitFor(() => assert.ok(doc.body.textContent.includes('Pesan dan kesan dari keluarga besar BDP 2023-2026')), 'konten Kata Kita tetap ada');
+    assert.equal(doc.querySelectorAll('main canvas').length, 0, 'Tidak ada kanvas shader di Kata Kita');
+    assert.ok(doc.querySelector('header.bdp-site-header')?.className.includes('is-on-dark'), 'Header mode terang di atas latar gelap');
+    Object.defineProperty(window, 'scrollY', { value: 100, configurable: true, writable: true });
+    window.dispatchEvent(new window.Event('scroll'));
+    await waitFor(() => {
+      const h = doc.querySelector('header.bdp-site-header');
+      assert.ok(h.className.includes('bdp-header-scrolled') && !h.className.includes('is-on-dark'));
+    }, 'Header jadi kartu putih transparan di atas Kata Kita saat di-scroll');
+    pass('Kata Kita: animasi background (canvas) dihapus, konten utuh, header terbaca di atas latar gelap & saat scroll');
+    await closeDom(dom);
+  }
+
+  {
+    const dom = createApp('/challenge-success', {
+      configOverrides: { assets: { 'challenge-success.roadmap': { url: 'https://cdn.example.com/roadmap-kustom.png' } } },
+    });
+    const doc = dom.window.document;
+    await waitFor(
+      () => assert.equal(doc.querySelector('main img.bdp-roadmap-image')?.getAttribute('src'), 'https://cdn.example.com/roadmap-kustom.png'),
+      'override roadmap live',
+    );
+    assert.equal(doc.querySelectorAll('main .cartoon-card').length, 1, 'Hanya kartu WE DID IT yang tersisa (kartu roadmap dihapus)');
+    assert.ok(doc.body.textContent.includes('🏆 WE DID IT!'), 'Blok WE DID IT tetap ada');
+    pass('Challenge Success: kartu & SVG min-w-[800px] diganti gambar roadmap transparan responsif (mengikuti override admin)');
+    await closeDom(dom);
+  }
+
+  // =========================================================================
+  // H. Izin per user: gerbang Kontribusi, Sidebar Kontributor & Buat Artikel
+  // =========================================================================
+  {
+    const dom = createApp('/kontribusi', { user: NORMAL_USER, mockApi: createCommunityMock(NORMAL_USER).mockApi });
+    const doc = dom.window.document;
+    await waitFor(() => assert.ok(doc.body.textContent.includes('Khusus Kontributor Berizin')), 'Kontribusi tertutup untuk user tanpa izin');
+    assert.ok(!doc.querySelector('.bdp-sidebar-section-label'), 'User tanpa izin tidak melihat label Admin/Kontributor');
+    click(dom.window, doc.querySelector('.bdp-header-user-trigger'));
+    await waitFor(() => assert.ok(doc.querySelector('.bdp-header-dropdown')), 'dropdown user terbuka');
+    const dd = doc.querySelector('.bdp-header-dropdown').textContent;
+    assert.ok(dd.includes('Profil Saya') && dd.includes('Room Chat') && dd.includes('Sorotan'));
+    assert.ok(!dd.includes('Kontribusi') && !dd.includes('Buat Artikel') && !dd.includes('Data User'), 'Menu berizin disembunyikan dari dropdown user tanpa izin');
+    pass('User biasa tanpa izin: ditolak dari /kontribusi, tanpa menu Admin/Kontributor, tetap punya Profil & Room Chat');
+    await closeDom(dom);
+  }
+
+  {
+    const dom = createApp('/admin/buat-artikel', { user: NORMAL_USER });
+    const doc = dom.window.document;
+    await waitFor(() => assert.ok(doc.body.textContent.includes('Memerlukan Izin Menulis / Mengedit')), 'editor artikel tertutup untuk user tanpa izin');
+    await closeDom(dom);
+
+    const dom2 = createApp('/admin/buat-artikel', { user: PERMITTED_USER, mockApi: createCommunityMock(PERMITTED_USER).mockApi });
+    const doc2 = dom2.window.document;
+    await waitFor(() => assert.ok(doc2.querySelector('.bdp-word-page[contenteditable]')), 'kontributor berizin dapat membuka editor artikel');
+    assert.ok(doc2.querySelector('.bdp-sidebar-section-label')?.textContent.includes('Kontributor'), 'label Kontributor tampil');
+    assert.ok(doc2.querySelector('nav a[href="/kontribusi"]'), 'menu Kontribusi di sidebar kontributor');
+    assert.ok(doc2.querySelector('nav a[href="/profil"]'), 'menu Profil Saya di sidebar kontributor');
+    assert.ok(!doc2.querySelector('nav a[href="/admin/users"]'), 'Data User tetap khusus admin');
+    assert.ok(![...doc2.querySelectorAll('.bdp-checkbox-card strong')].some((s) => s.textContent.includes('Jadikan Sorotan Utama')), 'Kontributor tidak bisa set artikel Featured');
+    pass('User berizin: melihat menu Kontributor & bisa menulis artikel sendiri, tanpa akses Data User / Featured');
+    await closeDom(dom2);
+  }
+
+  // =========================================================================
+  // I. Profil pengguna: edit banner/nama/status/bio/pekerjaan/daftar URL
+  // =========================================================================
+  {
+    const community = createCommunityMock(NORMAL_USER);
+    const dom = createApp('/profil', { user: NORMAL_USER, mockApi: community.mockApi });
+    const { window } = dom;
+    const doc = window.document;
+    await waitFor(() => assert.ok(doc.querySelector('.bdp-profile-card')), 'kartu profil saya tampil');
+    click(window, [...doc.querySelectorAll('.bdp-com-page-actions button')].find((b) => b.textContent.includes('Edit Profil')));
+    await waitFor(() => assert.ok(doc.querySelector('.bdp-profile-form')), 'form edit profil tampil');
+    setInput(window, doc.getElementById('profil-nama'), 'Siswa BDP Hebat');
+    setInput(window, doc.getElementById('profil-status'), 'Alumni BDP 2026 · Siap Kerja');
+    setInput(window, doc.getElementById('profil-pekerjaan'), 'Digital Marketing di PT Toserba Yogya');
+    setInput(window, doc.getElementById('profil-bio'), 'Lulusan BDP SMK Globin Bogor angkatan 2026.');
+    click(window, [...doc.querySelectorAll('button')].find((b) => b.textContent.includes('+ Tambah URL')));
+    await waitFor(() => assert.equal(doc.querySelectorAll('.bdp-profile-link-row').length, 1), 'baris URL ditambahkan');
+    setInput(window, doc.querySelector('.bdp-profile-link-row input[type="text"]'), 'Instagram');
+    setInput(window, doc.querySelector('.bdp-profile-link-row input[type="url"]'), 'https://instagram.com/siswabdp');
+    click(window, [...doc.querySelectorAll('button[type="submit"]')].find((b) => b.textContent.includes('Simpan Perubahan Profil')));
+    await waitFor(() => assert.ok(doc.body.textContent.includes('Profil berhasil disimpan!')), 'notifikasi sukses profil');
+    await waitFor(() => assert.ok(doc.querySelector('.bdp-profile-link-chip[href="https://instagram.com/siswabdp"]')), 'tautan tambahan tampil di profil');
+    assert.ok(doc.querySelector('.bdp-profile-occupation')?.textContent.includes('Digital Marketing di PT Toserba Yogya'));
+    await waitFor(() => assert.ok(
+      doc.querySelector('.bdp-header-user-name')?.textContent.includes('Siswa BDP Hebat'),
+      `header="${doc.querySelector('.bdp-header-user-name')?.textContent}" state="${community.state.currentUser.name}"`,
+    ), 'nama di header ikut diperbarui');
+    pass('Profil: user biasa dapat mengedit nama, status, pekerjaan, bio & menambah daftar URL; header ikut diperbarui');
+    await closeDom(dom);
+  }
+
+  // =========================================================================
+  // J. Kontribusi: 2 opsi domain, Rp 3.111 terkunci (.com), QRIS → proses → sukses
+  // =========================================================================
+  {
+    const community = createCommunityMock(PERMITTED_USER);
+    const dom = createApp('/kontribusi', {
+      user: PERMITTED_USER,
+      configOverrides: { kontribusi: { developerNote: 'Catatan developer kustom untuk kelas.' } },
+      mockApi: community.mockApi,
+    });
+    const { window } = dom;
+    const doc = window.document;
+    await waitFor(() => assert.ok(doc.getElementById('kontribusi-domain')), 'form kontribusi tampil');
+    assert.ok(doc.body.textContent.includes('Catatan developer kustom untuk kelas.'), 'catatan developer tampil');
+
+    click(window, doc.querySelector('.bdp-contrib-banner-btn'));
+    await waitFor(() => assert.ok(doc.querySelector('.bdp-contrib-banner-full')), 'klik banner membuka modal foto penuh');
+    click(window, doc.querySelector('.bdp-com-modal-head .bdp-com-icon-btn'));
+    await waitFor(() => assert.ok(!doc.querySelector('.bdp-contrib-banner-full')), 'modal banner tertutup');
+
+    const select = doc.getElementById('kontribusi-domain');
+    assert.deepEqual([...select.options].map((o) => o.textContent), [
+      'Ganti Domain pake .com biar profesional',
+      'Mungkin my.id masih Worth it',
+    ]);
+    assert.ok(doc.querySelector('.bdp-locked-amount')?.textContent.includes('3.111'), '.com terkunci Rp. 3.111');
+
+    click(window, [...doc.querySelectorAll('button[type="submit"]')].find((b) => b.textContent.includes('Bayar')));
+    await waitFor(() => assert.ok(doc.querySelector('.bdp-qris-frame img')), 'modal QRIS terbuka');
+    assert.equal(doc.querySelector('.bdp-qris-frame img').getAttribute('src'), '/assets/portal/qris-kontribusi.png');
+    assert.ok(doc.querySelector('.bdp-qris-summary .is-total')?.textContent.includes('Rp. 3.111'));
+    click(window, [...doc.querySelectorAll('.bdp-com-modal-foot button')].find((b) => b.textContent.includes('Saya Sudah Bayar')));
+    await waitFor(() => assert.ok(doc.body.textContent.includes('status "proses"')), 'kontribusi tercatat proses');
+    assert.equal(community.state.lastContributionBody.domainChoice, 'com');
+    assert.equal(community.state.lastContributionBody.amount, 3111);
+    await waitFor(() => assert.ok(doc.querySelector('.bdp-contrib-history .bdp-contrib-status.is-proses')), 'riwayat saya berstatus proses');
+
+    setInput(window, select, 'myid');
+    await waitFor(() => assert.ok(doc.querySelector('.bdp-amount-input-wrap input')), 'myid membuka input nominal bebas');
+    setInput(window, doc.querySelector('.bdp-amount-input-wrap input'), '25000');
+    click(window, [...doc.querySelectorAll('button[type="submit"]')].find((b) => b.textContent.includes('Bayar')));
+    await waitFor(() => assert.ok(doc.querySelector('.bdp-qris-summary .is-total')?.textContent.includes('25.000')), 'nominal bebas my.id dipakai');
+    click(window, doc.querySelector('.bdp-com-modal-head .bdp-com-icon-btn'));
+    pass('Kontribusi: banner modal + catatan developer, 2 opsi domain persis, .com terkunci Rp. 3.111, QRIS Boosteryuk → status proses, my.id bebas');
+    await closeDom(dom);
+  }
+
+  {
+    const community = createCommunityMock(ADMIN_USER);
+    community.state.contributions.push({
+      id: '55555555-5555-4555-8555-000000000001', userId: PERMITTED_USER.id, donorName: 'Kontributor BDP',
+      domainChoice: 'com', amount: 3111, note: '', status: 'proses', createdAt: '2026-12-06T10:00:00Z', user: { name: 'Kontributor BDP' },
+    });
+    const dom = createApp('/kontribusi', { user: ADMIN_USER, mockApi: community.mockApi });
+    const doc = dom.window.document;
+    await waitFor(
+      () => assert.ok([...doc.querySelectorAll('button')].some((b) => b.textContent.includes('Tandai Sukses'))),
+      'panel verifikasi admin & baris kontribusi tampil',
+    );
+    click(dom.window, [...doc.querySelectorAll('button')].find((b) => b.textContent.includes('Tandai Sukses')));
+    await waitFor(() => assert.equal(community.state.contributions[0].status, 'sukses'), 'status berubah sukses');
+    await waitFor(() => assert.ok(doc.querySelector('.bdp-contrib-wall')?.textContent.includes('Kontributor BDP')), 'donatur tampil di papan apresiasi');
+    pass('Admin dapat mengubah status kontribusi proses → sukses & donatur tampil di papan apresiasi');
+    await closeDom(dom);
+  }
+
+  {
+    const community = createCommunityMock(ADMIN_USER);
+    const dom = createApp('/admin/users', { user: ADMIN_USER, mockApi: community.mockApi });
+    const doc = dom.window.document;
+    await waitFor(() => assert.equal(doc.querySelectorAll('.bdp-perm-toggles').length, 1), 'toggle izin untuk user biasa tampil');
+    const writeCb = doc.querySelector('input[aria-label="izin menulis untuk Siswa BDP"]');
+    assert.ok(writeCb, 'checkbox izin menulis ada');
+    assert.equal(writeCb.checked, false);
+    click(dom.window, writeCb);
+    await waitFor(() => assert.deepEqual(community.state.lastUserPatch, { canWrite: true }), 'PATCH canWrite terkirim');
+    await waitFor(() => assert.equal(doc.querySelector('input[aria-label="izin menulis untuk Siswa BDP"]').checked, true), 'checkbox izin menulis aktif');
+    await waitFor(() => {
+      const permStat = [...doc.querySelectorAll('.bdp-stat-box')].find((b) => b.textContent.includes('Kontributor Berizin'));
+      assert.equal(
+        permStat?.querySelector('strong')?.textContent,
+        '2',
+        `stats="${permStat?.textContent}" row="${JSON.stringify(community.state.adminUsers[1])}" notice="${doc.querySelector('.bdp-admin-banner')?.textContent}"`,
+      );
+    }, 'statistik kontributor berizin bertambah');
+    pass('Data User: admin mencentang izin menulis/mengedit/Upload per user & statistik Kontributor Berizin ikut terbarui');
+    await closeDom(dom);
+  }
+
+  // =========================================================================
+  // K. Room Chat: grid kartu, PIN 6 digit, kirim pesan & hapus histori saat tutup
+  // =========================================================================
+  {
+    const community = createCommunityMock(NORMAL_USER);
+    const dom = createApp('/room-chat', { user: NORMAL_USER, mockApi: community.mockApi });
+    const { window } = dom;
+    const doc = window.document;
+    await waitFor(() => assert.equal(doc.querySelectorAll('.bdp-room-card').length, 2), '2 kartu room tampil');
+    assert.ok(doc.body.textContent.includes('Nongkrong Alumni') && doc.body.textContent.includes('Panitia Reuni Privat'));
+    assert.ok(doc.querySelector('.bdp-room-card.is-private')?.textContent.includes('Privat · PIN'));
+
+    // Buat room privat dengan PIN 6 digit
+    click(window, [...doc.querySelectorAll('.bdp-com-page-actions button')].find((b) => b.textContent.includes('+ Buat Room')));
+    await waitFor(() => assert.ok(doc.getElementById('room-name')), 'modal buat room terbuka');
+    setInput(window, doc.getElementById('room-name'), 'Ruang Curhat Malam');
+    click(window, [...doc.querySelectorAll('.bdp-privacy-card input')][1]);
+    click(window, [...doc.querySelectorAll('button[type="submit"]')].find((b) => b.textContent.includes('Buat & Masuk Room')));
+    await waitFor(() => assert.ok(doc.body.textContent.includes('PIN room privat wajib tepat 6 digit angka')), 'validasi PIN 6 digit');
+    setInput(window, doc.getElementById('room-pin'), '123456');
+    click(window, [...doc.querySelectorAll('button[type="submit"]')].find((b) => b.textContent.includes('Buat & Masuk Room')));
+    await waitFor(() => assert.equal(window.location.pathname, '/room-chat/44444444-4444-4444-8444-444444444499'), 'navigasi SPA ke room baru tanpa reload');
+    await waitFor(() => assert.ok(doc.querySelector('.bdp-chat-composer textarea')), 'composer room tampil');
+    setInput(window, doc.querySelector('.bdp-chat-composer textarea'), 'Halo semua, selamat datang!');
+    click(window, doc.querySelector('.bdp-chat-send'));
+    await waitFor(() => assert.ok(doc.querySelector('.bdp-chat-bubble.is-mine, .bdp-chat-msg.is-mine .bdp-chat-bubble')?.textContent.includes('Halo semua, selamat datang!')), 'pesan terkirim & tampil');
+    assert.equal(community.state.rooms[0].messages.length, 1);
+
+    // Tutup & bubarkan room -> histori terhapus & kembali ke grid
+    click(window, [...doc.querySelectorAll('button')].find((b) => b.textContent.includes('Tutup & Hapus Room')));
+    await waitFor(() => assert.equal(window.location.pathname, '/room-chat'), 'kembali ke grid setelah tutup room');
+    await waitFor(() => assert.equal(doc.querySelectorAll('.bdp-room-card').length, 2), 'room yang ditutup hilang dari grid');
+    assert.ok(!community.state.rooms.some((r) => r.id === '44444444-4444-4444-8444-444444444499'), 'room & histori chat terhapus');
+
+    // PIN salah ditolak saat gabung room privat
+    const privCard = [...doc.querySelectorAll('.bdp-room-card')].find((c) => c.textContent.includes('Panitia Reuni Privat'));
+    click(window, [...privCard.querySelectorAll('button')].find((b) => b.textContent.includes('Masukkan PIN')));
+    await waitFor(() => assert.ok(doc.getElementById('join-pin')), 'modal buka PIN tampil');
+    setInput(window, doc.getElementById('join-pin'), '000000');
+    click(window, [...doc.querySelectorAll('button[type="submit"]')].find((b) => b.textContent.includes('Buka & Gabung Room')));
+    await waitFor(() => assert.ok(doc.body.textContent.includes('PIN salah')), 'PIN salah ditolak');
+    setInput(window, doc.getElementById('join-pin'), '654321');
+    click(window, [...doc.querySelectorAll('button[type="submit"]')].find((b) => b.textContent.includes('Buka & Gabung Room')));
+    await waitFor(() => assert.equal(window.location.pathname, '/room-chat/44444444-4444-4444-8444-444444444442'), 'PIN benar masuk ke room privat');
+    pass('Room Chat: grid kartu (anggota/gembok), buat room privat wajib PIN 6 digit, kirim chat, tutup room menghapus histori, PIN salah ditolak');
+    await closeDom(dom);
+  }
+
+  // =========================================================================
+  // L. Sorotan: publik melihat, user berizin membuat 1 sorotan (video/gambar/utasan)
+  // =========================================================================
+  {
+    const community = createCommunityMock(null);
+    const dom = createApp('/sorotan', { user: null, mockApi: community.mockApi });
+    const doc = dom.window.document;
+    await waitFor(() => assert.ok(doc.querySelector('.bdp-sorotan-card')), 'tamu dapat melihat sorotan publik');
+    assert.ok(![...doc.querySelectorAll('.bdp-com-page-actions button')].some((b) => b.textContent.includes('Buat Sorotan Saya')));
+    await closeDom(dom);
+
+    const noPerm = createCommunityMock(NORMAL_USER);
+    const dom2 = createApp('/sorotan', { user: NORMAL_USER, mockApi: noPerm.mockApi });
+    await waitFor(() => assert.ok(dom2.window.document.body.textContent.includes('minta admin mengaktifkan izin menulis')), 'user tanpa izin diarahkan meminta izin menulis');
+    await closeDom(dom2);
+
+    const mineUser = { ...PERMITTED_USER, id: NORMAL_USER.id, email: NORMAL_USER.email, name: 'Siswa BDP' };
+    const perm = createCommunityMock(mineUser);
+    const dom3 = createApp('/sorotan', { user: mineUser, mockApi: perm.mockApi });
+    const { window: w3 } = dom3;
+    const doc3 = w3.document;
+    await waitFor(() => assert.ok([...doc3.querySelectorAll('button')].some((b) => b.textContent.includes('Buat Sorotan Saya'))), 'tombol buat sorotan tampil');
+    click(w3, [...doc3.querySelectorAll('button')].find((b) => b.textContent.includes('Buat Sorotan Saya')));
+    await waitFor(() => assert.ok(doc3.getElementById('sorotan-title')), 'editor sorotan terbuka');
+    click(w3, doc3.querySelector('input[name="sorotan-kind"][value="thread"]'));
+    await waitFor(() => assert.ok(doc3.querySelector('.bdp-thread-editor textarea')), 'editor utasan tampil');
+    setInput(w3, doc3.getElementById('sorotan-title'), 'Pengalaman PKL Pertamaku');
+    setInput(w3, doc3.querySelector('.bdp-thread-editor textarea'), 'Hari pertama PKL di toko sangat berkesan.');
+    click(w3, [...doc3.querySelectorAll('button')].find((b) => b.textContent.includes('+ Tambah Bagian')));
+    await waitFor(() => assert.equal(doc3.querySelectorAll('.bdp-thread-editor textarea').length, 2), 'bagian utasan ke-2 ditambahkan');
+    setInput(w3, doc3.querySelectorAll('.bdp-thread-editor textarea')[1], 'Minggu kedua sudah mahir melayani pelanggan.');
+    click(w3, [...doc3.querySelectorAll('button[type="submit"]')].find((b) => b.textContent.includes('Terbitkan Sorotan')));
+    await waitFor(() => assert.ok(doc3.body.textContent.includes('Sorotan berhasil disimpan')), 'sorotan utasan diterbitkan');
+    await waitFor(() => assert.ok(doc3.querySelector('.bdp-sorotan-card.is-thread')?.textContent.includes('Pengalaman PKL Pertamaku')), 'kartu utasan tampil di feed');
+    await waitFor(() => assert.ok([...doc3.querySelectorAll('.bdp-com-page-actions button')].some((b) => b.textContent.includes('Edit Sorotan Saya'))), 'slot 1 sorotan berubah menjadi Edit');
+    pass('Sorotan: tamu/user tanpa izin hanya melihat; user berizin membuat 1 Sorotan utasan multi-bagian lalu tombol menjadi Edit');
+    await closeDom(dom3);
   }
 
   console.log(results.join('\n'));

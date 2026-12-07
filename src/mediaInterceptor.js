@@ -3,19 +3,45 @@
  * background-image inline, serta favicon).
  *
  * Bundle lama menyimpan URL asli secara hardcoded di dalam data & JSX. Interceptor ini
- * memetakan URL asli -> URL pengganti dari Pengaturan Admin secara live tanpa rebuild,
- * dan menyimpan URL asli pada atribut data-* agar Reset ke Default dapat memulihkannya.
+ * memetakan URL asli (termasuk `aliases` legacy) -> URL default katalog terbaru / URL
+ * pengganti dari Pengaturan Admin secara live tanpa rebuild, dan menyimpan URL asli
+ * pada atribut data-* agar Reset ke Default dapat memulihkannya.
  */
 import catalog from '../shared/asset-catalog.json';
 
-const defaultUrlToSlot = new Map();
+// Map: urlKandidat -> canonicalDefaultUrl
+const urlToCanonical = new Map();
+// Map: canonicalDefaultUrl -> daftar slotKey yang berbagi URL default tersebut
+const canonicalToSlots = new Map();
+const slotByKey = new Map(catalog.items.map((i) => [i.slotKey, i]));
+
 for (const item of catalog.items) {
-  if (!defaultUrlToSlot.has(item.defaultUrl)) defaultUrlToSlot.set(item.defaultUrl, []);
-  defaultUrlToSlot.get(item.defaultUrl).push(item.slotKey);
+  const canonical = item.defaultUrl;
+  if (!canonicalToSlots.has(canonical)) canonicalToSlots.set(canonical, []);
+  canonicalToSlots.get(canonical).push(item.slotKey);
+  if (!urlToCanonical.has(canonical)) urlToCanonical.set(canonical, canonical);
+  for (const alias of item.aliases || []) {
+    if (!urlToCanonical.has(alias)) urlToCanonical.set(alias, canonical);
+  }
 }
 
 let slotOverrides = {};
-let urlOverrides = new Map();
+
+function getBasePrefix() {
+  if (typeof window === 'undefined') return '';
+  const base = window.__BDP_BASENAME__;
+  return base && base !== '/' ? base.replace(/\/+$/, '') : '';
+}
+
+/** Tambahkan prefix basename (/BdpSukses) untuk path root-relative bila di-host di subfolder. */
+export function withBase(url) {
+  const value = String(url || '');
+  const base = getBasePrefix();
+  if (base && value.startsWith('/') && !value.startsWith('//') && !value.startsWith(`${base}/`)) {
+    return `${base}${value}`;
+  }
+  return value;
+}
 
 function candidates(raw) {
   const value = String(raw || '').trim();
@@ -25,54 +51,64 @@ function candidates(raw) {
     try {
       const u = new URL(value, window.location.href);
       if (!list.includes(u.pathname)) list.push(u.pathname);
-      const base = window.__BDP_BASENAME__ && window.__BDP_BASENAME__ !== '/' ? window.__BDP_BASENAME__ : '';
+      const base = getBasePrefix();
       if (base && u.pathname.startsWith(`${base}/`)) {
         const stripped = u.pathname.slice(base.length);
         if (!list.includes(stripped)) list.push(stripped);
       }
+      if (u.origin === window.location.origin && !list.includes(u.pathname)) list.push(u.pathname);
     } catch { /* abaikan URL parsial */ }
   }
   return list;
 }
 
-function findOriginalDefault(raw) {
+function findCanonicalDefault(raw) {
   for (const c of candidates(raw)) {
-    if (defaultUrlToSlot.has(c)) return c;
+    if (urlToCanonical.has(c)) return urlToCanonical.get(c);
   }
   return null;
 }
 
+function resolveCanonical(canonical) {
+  const keys = canonicalToSlots.get(canonical) || [];
+  for (const key of keys) {
+    const ov = slotOverrides[key]?.url;
+    const slot = slotByKey.get(key);
+    if (ov && ov !== slot?.defaultUrl) return ov;
+  }
+  return canonical;
+}
+
 export function resolveMediaUrl(raw) {
   const value = String(raw ?? '');
-  const orig = findOriginalDefault(value);
-  if (!orig) return value;
-  const mapped = urlOverrides.get(orig);
-  return mapped && mapped !== orig ? mapped : value;
+  const canonical = findCanonicalDefault(value);
+  if (!canonical) return value;
+  const target = resolveCanonical(canonical);
+  if (target === canonical && value === canonical) return value;
+  if (target === canonical && getBasePrefix() && value === withBase(canonical)) return value;
+  return withBase(target);
 }
 
 function rewriteCssUrls(cssText) {
   if (!cssText || cssText.indexOf('url(') === -1) return cssText;
   return cssText.replace(/url\(\s*(?:"([^"]*)"|'([^']*)'|([^)'"\s]+))\s*\)/gi, (full, dq, sq, bare) => {
     const url = dq ?? sq ?? bare ?? '';
-    const orig = findOriginalDefault(url);
-    const mapped = orig ? resolveMediaUrl(orig) : url;
+    const mapped = findCanonicalDefault(url) ? resolveMediaUrl(url) : url;
     return mapped !== url ? `url("${mapped}")` : full;
   });
 }
 
 function applyFavicon() {
   if (typeof document === 'undefined') return;
-  const favSlot = catalog.items.find((i) => i.slotKey === 'global.favicon');
-  const next = slotOverrides['global.favicon']?.url || favSlot?.defaultUrl || './favicon.png';
+  const favSlot = slotByKey.get('global.favicon');
+  const next = slotOverrides['global.favicon']?.url || favSlot?.defaultUrl || '/favicon.png';
   let link = document.querySelector('link[rel="icon"]');
   if (!link) {
     link = document.createElement('link');
     link.setAttribute('rel', 'icon');
     document.head.appendChild(link);
   }
-  const resolved = next.startsWith('/') && window.__BDP_BASENAME__ && window.__BDP_BASENAME__ !== '/' && !next.startsWith(`${window.__BDP_BASENAME__}/`)
-    ? `${window.__BDP_BASENAME__}${next}`
-    : next;
+  const resolved = withBase(next);
   if (link.getAttribute('href') !== resolved) link.setAttribute('href', resolved);
 }
 
@@ -97,20 +133,14 @@ export function refreshDomAssets(root = typeof document !== 'undefined' ? docume
 
 export function setAssetOverrides(overrides = {}) {
   slotOverrides = overrides || {};
-  urlOverrides = new Map();
-  for (const [slotKey, ov] of Object.entries(slotOverrides)) {
-    const slot = catalog.items.find((i) => i.slotKey === slotKey);
-    if (slot && ov?.url && ov.url !== slot.defaultUrl) {
-      urlOverrides.set(slot.defaultUrl, ov.url);
-    }
-  }
   refreshDomAssets();
 }
 
 export function getAssetUrl(slotKey) {
-  const slot = catalog.items.find((i) => i.slotKey === slotKey);
+  const slot = slotByKey.get(slotKey);
   if (!slot) return '';
-  return slotOverrides[slotKey]?.url || slot.defaultUrl;
+  const ov = slotOverrides[slotKey]?.url;
+  return withBase(ov || slot.defaultUrl);
 }
 
 export function installMediaInterceptor() {
@@ -125,8 +155,7 @@ export function installMediaInterceptor() {
       ...desc,
       set(value) {
         const raw = String(value ?? '');
-        const orig = findOriginalDefault(raw);
-        if (orig) this.setAttribute(attrName, orig);
+        if (findCanonicalDefault(raw)) this.setAttribute(attrName, raw);
         return desc.set.call(this, resolveMediaUrl(raw));
       },
     });
@@ -143,9 +172,8 @@ export function installMediaInterceptor() {
       const tag = this.tagName;
       if ((lower === 'src' && (tag === 'IMG' || tag === 'SOURCE')) || (lower === 'poster' && tag === 'VIDEO')) {
         const raw = String(value ?? '');
-        const orig = findOriginalDefault(raw);
         const marker = lower === 'poster' ? 'data-bdp-orig-poster' : 'data-bdp-orig-src';
-        if (orig) origSetAttribute.call(this, marker, orig);
+        if (findCanonicalDefault(raw)) origSetAttribute.call(this, marker, raw);
         return origSetAttribute.call(this, name, resolveMediaUrl(raw));
       }
       if (lower === 'style' && typeof value === 'string' && value.includes('url(')) {

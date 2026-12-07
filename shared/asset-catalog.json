@@ -1,6 +1,6 @@
 {
   "generatedAt": "2026-12-06",
-  "totalSlots": 99,
+  "totalSlots": 102,
   "pages": [
     "global",
     "home",
@@ -10,6 +10,8 @@
     "memo",
     "ujikom-2026",
     "tanya-ai",
+    "challenge-success",
+    "kontribusi",
     "artikel"
   ],
   "items": [
@@ -17,11 +19,14 @@
       "slotKey": "global.header-logo",
       "page": "global",
       "pageLabel": "Global / Semua Halaman",
-      "section": "Header atas (kiri) — di samping judul BDP 2023-2026",
-      "title": "Logo BDP 2023-2026 di Header",
+      "section": "Header atas (kiri) — di samping judul BDP 2023-2026 & avatar Tanya AI",
+      "title": "Logo SMK Globin Bogor di Header",
       "kind": "image",
-      "defaultUrl": "https://cdn.phototourl.com/free/2026-04-23-7c5b3087-d424-412c-83d9-43f7388cabf9.jpg",
-      "alt": "Logo BDP 2023-2026 di Header"
+      "defaultUrl": "/assets/portal/logo-smk-globin.png",
+      "alt": "Logo SMK Globin Bogor di Header",
+      "aliases": [
+        "https://cdn.phototourl.com/free/2026-04-23-7c5b3087-d424-412c-83d9-43f7388cabf9.jpg"
+      ]
     },
     {
       "slotKey": "global.popup-video-poster",
@@ -932,6 +937,36 @@
       "kind": "image",
       "defaultUrl": "https://api.dicebear.com/7.x/pixel-art/svg?seed=user",
       "alt": "Avatar Pengguna di Tanya AI"
+    },
+    {
+      "slotKey": "challenge-success.roadmap",
+      "page": "challenge-success",
+      "pageLabel": "Challenge Success (/challenge-success)",
+      "section": "Peta perjalanan utama (tanpa kartu) — 1 Kunjungan Industri → 2 PKL → 3 Sidang → 4 Ujian",
+      "title": "Roadmap Challenge Success",
+      "kind": "image",
+      "defaultUrl": "/assets/portal/challenge-roadmap.webp",
+      "alt": "Roadmap Challenge Success: Kunjungan Industri, PKL, Sidang, dan Ujian — Successfully Passed"
+    },
+    {
+      "slotKey": "kontribusi.banner",
+      "page": "kontribusi",
+      "pageLabel": "Kontribusi (/kontribusi)",
+      "section": "Banner modal di bagian atas halaman Kontribusi",
+      "title": "Foto Banner Halaman Kontribusi",
+      "kind": "image",
+      "defaultUrl": "https://cdn.phototourl.com/free/2026-04-23-e8e1f57a-6426-409c-bb44-cc0048394005.jpg",
+      "alt": "Banner Kontribusi BDP 2023-2026"
+    },
+    {
+      "slotKey": "kontribusi.qris",
+      "page": "kontribusi",
+      "pageLabel": "Kontribusi (/kontribusi)",
+      "section": "Modal pembayaran \"Bayar\" — kode QRIS Boosteryuk",
+      "title": "QRIS Pembayaran Kontribusi (Boosteryuk)",
+      "kind": "image",
+      "defaultUrl": "/assets/portal/qris-kontribusi.png",
+      "alt": "QRIS Boosteryuk untuk pembayaran kontribusi BDP"
     },
     {
       "slotKey": "artikel.thumbnail-mengenal-pt-toserba-yogya-tempat-pkl-pemasaran",

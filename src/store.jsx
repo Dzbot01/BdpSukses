@@ -12,6 +12,25 @@ const { createContext, useContext, useState, useEffect, useCallback, useMemo } =
 
 const PortalContext = createContext(null);
 
+export const EMPTY_PERMISSIONS = Object.freeze({
+  canWrite: false,
+  canEdit: false,
+  canUpload: false,
+  hasAny: false,
+});
+
+export function getUserPermissions(user) {
+  if (!user || user.status === 'suspended') return EMPTY_PERMISSIONS;
+  if (user.role === 'admin') {
+    return { canWrite: true, canEdit: true, canUpload: true, hasAny: true };
+  }
+  const p = user.permissions || {};
+  const canWrite = Boolean(p.canWrite);
+  const canEdit = Boolean(p.canEdit);
+  const canUpload = Boolean(p.canUpload);
+  return { canWrite, canEdit, canUpload, hasAny: Boolean(p.hasAny || canWrite || canEdit || canUpload) };
+}
+
 export function usePortal() {
   const ctx = useContext(PortalContext);
   if (!ctx) {
@@ -22,6 +41,11 @@ export function usePortal() {
       user: null,
       authLoaded: true,
       isAdmin: false,
+      permissions: EMPTY_PERMISSIONS,
+      canWrite: false,
+      canEdit: false,
+      canUpload: false,
+      hasAnyPermission: false,
       loginModalOpen: false,
       openLogin: () => {},
       closeLogin: () => {},
@@ -41,6 +65,7 @@ function applyRuntimeConfig(cfg) {
     ...(cfg || {}),
     music: { ...DEFAULT_SITE_CONFIG.music, ...(cfg?.music || {}) },
     ai_modal: { ...DEFAULT_SITE_CONFIG.ai_modal, ...(cfg?.ai_modal || {}) },
+    kontribusi: { ...DEFAULT_SITE_CONFIG.kontribusi, ...(cfg?.kontribusi || {}) },
     assets: cfg?.assets || {},
   };
   setAssetOverrides(merged.assets);
@@ -128,6 +153,8 @@ export function PortalProvider({ children }) {
     setConfig((prev) => applyRuntimeConfig({ ...prev, ...partial }));
   }, []);
 
+  const permissions = useMemo(() => getUserPermissions(user), [user]);
+
   const value = useMemo(
     () => ({
       config,
@@ -135,7 +162,12 @@ export function PortalProvider({ children }) {
       supabaseConfigured: Boolean(config.configured),
       user,
       authLoaded,
-      isAdmin: user?.role === 'admin',
+      isAdmin: user?.role === 'admin' && user?.status !== 'suspended',
+      permissions,
+      canWrite: permissions.canWrite,
+      canEdit: permissions.canEdit,
+      canUpload: permissions.canUpload,
+      hasAnyPermission: permissions.hasAny,
       loginModalOpen,
       authError,
       openLogin,
@@ -146,7 +178,7 @@ export function PortalProvider({ children }) {
       refreshUser,
       setUser,
     }),
-    [config, configLoaded, user, authLoaded, loginModalOpen, authError, openLogin, closeLogin, logout, applyConfig, refreshConfig, refreshUser],
+    [config, configLoaded, user, authLoaded, permissions, loginModalOpen, authError, openLogin, closeLogin, logout, applyConfig, refreshConfig, refreshUser],
   );
 
   return (

@@ -73,6 +73,10 @@ try {
     '/admin/pengaturan',
     '/admin/buat-artikel',
     '/admin/users',
+    '/profil',
+    '/kontribusi',
+    '/room-chat',
+    '/sorotan',
     '/rute-tidak-dikenal',
   ];
   for (const path of deepLinks) {
@@ -90,6 +94,9 @@ try {
     ['/assets/artikel.css', /text\/css/],
     ['/assets/portal.css', /text\/css/],
     ['/assets/artikel/yogya-cimanggu-avenue.jpg', /image\/jpeg/],
+    ['/assets/portal/logo-smk-globin.png', /image\/png/],
+    ['/assets/portal/challenge-roadmap.webp', /image\/webp/],
+    ['/assets/portal/qris-kontribusi.png', /image\/png/],
     ['/favicon.png', /image\/png/],
   ];
   for (const [path, mime] of assets) {
@@ -98,9 +105,9 @@ try {
     assert.match(res.headers.get('content-type') || '', mime, `MIME sesuai untuk ${path}`);
     await res.arrayBuffer();
   }
-  console.log('✓ Aset JS/CSS (artikel & portal)/JPG/PNG tersaji 200 dengan MIME benar');
+  console.log('✓ Aset JS/CSS (artikel & portal)/JPG/PNG/WebP tersaji 200 dengan MIME benar');
 
-  for (const path of ['/.git/config', '/scripts/build.mjs', '/src/artikel/articles.js', '/worker/index.js', '/supabase/seed.sql', '/.dev.vars', '/.dev.vars.example', '/.htaccess', '/wrangler.jsonc']) {
+  for (const path of ['/.git/config', '/scripts/build.mjs', '/src/artikel/articles.js', '/worker/index.js', '/shared/asset-catalog.json', '/supabase/seed.sql', '/.dev.vars', '/.dev.vars.example', '/.htaccess', '/wrangler.jsonc']) {
     const res = await fetch(`${BASE}${path}`, { headers: { 'Sec-Fetch-Mode': 'no-cors' } });
     const body = await res.text();
     assert.ok(
@@ -108,7 +115,7 @@ try {
       `File non-publik tidak boleh bocor sebagai file mentah: ${path}`,
     );
   }
-  console.log('✓ .assetsignore efektif: .git, scripts/, src/, worker/, supabase/, .dev.vars & konfigurasi tidak bocor');
+  console.log('✓ .assetsignore efektif: .git, scripts/, src/, worker/, shared/, supabase/, .dev.vars & konfigurasi tidak bocor');
 
   // API Worker aktif & aman
   const health = await (await fetch(`${BASE}/api/health`)).json();

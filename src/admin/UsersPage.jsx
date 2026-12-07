@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from '../reactHooks.js';
 import { AdminLayout } from './AdminLayout.jsx';
+import { Link } from '../router.js';
 import { api } from '../api.js';
 import { usePortal } from '../store.jsx';
 import { PRIMARY_ADMIN_EMAIL } from '../defaults.js';
@@ -14,7 +15,7 @@ function formatDateTime(value) {
 export function UsersPage() {
   const { isAdmin, user: currentUser } = usePortal();
   const [items, setItems] = useState([]);
-  const [stats, setStats] = useState({ totalUsers: 0, totalAdmins: 0, activeLast7Days: 0 });
+  const [stats, setStats] = useState({ totalUsers: 0, totalAdmins: 0, activeLast7Days: 0, permittedUsers: 0 });
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const perPage = 15;
@@ -32,9 +33,9 @@ export function UsersPage() {
     return () => clearTimeout(t);
   }, [search]);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (silent = false) => {
     if (!isAdmin) return;
-    setLoading(true);
+    if (!silent) setLoading(true);
     setError('');
     setErrorCode('');
     try {
@@ -45,13 +46,13 @@ export function UsersPage() {
     } catch (err) {
       setError(err.message);
       setErrorCode(err.code || '');
-      setItems([]);
+      if (!silent) setItems([]);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [isAdmin, debouncedSearch, roleFilter, page]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { load(false); }, [load]);
 
   const totalPages = Math.max(1, Math.ceil(total / perPage));
 
@@ -91,10 +92,34 @@ export function UsersPage() {
     }
   };
 
+  const togglePermission = async (target, colKey, clientKey, label) => {
+    if (target.role === 'admin' || target.isPrimaryAdmin) return;
+    const nextVal = !Boolean(target[colKey]);
+    setBusyId(`${target.id}:${colKey}`);
+    setNotice(null);
+    try {
+      const res = await api.updateUser(target.id, { [clientKey]: nextVal });
+      const updatedRow = res.item || { ...target, [colKey]: nextVal };
+      const hasAnyNow = Boolean(updatedRow.can_write || updatedRow.can_edit || updatedRow.can_upload);
+      setItems((prev) => prev.map((u) => (u.id === target.id ? { ...u, ...updatedRow, articleCount: u.articleCount, isPrimaryAdmin: u.isPrimaryAdmin } : u)));
+      // Sinkronkan statistik & baris dari server tanpa menampilkan ulang skeleton tabel.
+      await load(true);
+      setNotice({
+        type: 'success',
+        text: `${label} untuk ${target.full_name || target.email} ${nextVal ? 'diaktifkan' : 'dicabut'}.${!hasAnyNow && !nextVal ? ' Akses menu Kontribusi & pembuatan Sorotan otomatis tertutup.' : ''}`,
+      });
+    } catch (err) {
+      setNotice({ type: 'error', text: err.message });
+    } finally {
+      setBusyId('');
+    }
+  };
+
   return (
     <AdminLayout
       title="Data User"
-      subtitle={`Pantau seluruh pengguna yang masuk dengan Google, atur peran User / Admin, dan kelola status akun. Admin utama: ${PRIMARY_ADMIN_EMAIL}`}
+      subtitle={`Atur peran User / Admin, status akun, dan izin kontributor (menulis, mengedit, upload). Admin utama: ${PRIMARY_ADMIN_EMAIL}`}
+      actions={<Link to="/kontribusi" className="bdp-btn-secondary">🤝 Verifikasi Kontribusi</Link>}
     >
       {!isAdmin ? null : (
         <>
@@ -115,9 +140,9 @@ export function UsersPage() {
               <small>Login dalam seminggu terakhir</small>
             </div>
             <div className="bdp-stat-box">
-              <span>User Biasa</span>
-              <strong>{Math.max(0, stats.totalUsers - stats.totalAdmins)}</strong>
-              <small>Akses membaca &amp; komunitas</small>
+              <span>Kontributor Berizin</span>
+              <strong>{stats.permittedUsers || 0}</strong>
+              <small>Admin + user dgn ≥1 izin (akses Kontribusi)</small>
             </div>
           </div>
 
@@ -158,6 +183,7 @@ export function UsersPage() {
                       <th>Pengguna</th>
                       <th>Peran</th>
                       <th>Status</th>
+                      <th>Izin Kontributor</th>
                       <th>Artikel</th>
                       <th>Login Terakhir</th>
                       <th style={{ textAlign: 'right' }}>Aksi</th>
@@ -195,10 +221,35 @@ export function UsersPage() {
                               {u.status === 'suspended' ? 'Nonaktif' : 'Aktif'}
                             </span>
                           </td>
+                          <td>
+                            {u.role === 'admin' ? (
+                              <span className="bdp-perm-admin-note" title="Admin otomatis memiliki seluruh izin">✓ Semua izin (Admin)</span>
+                            ) : (
+                              <div className="bdp-perm-toggles">
+                                {[
+                                  ['can_write', 'canWrite', 'izin menulis', 'Menulis'],
+                                  ['can_edit', 'canEdit', 'izin mengedit', 'Mengedit'],
+                                  ['can_upload', 'canUpload', 'izin Upload', 'Upload'],
+                                ].map(([colKey, clientKey, fullLabel, shortLabel]) => (
+                                  <label key={colKey} className={u[colKey] ? 'is-on' : ''} title={`${fullLabel} — centang untuk memberi/mencabut`}>
+                                    <input
+                                      type="checkbox"
+                                      checked={Boolean(u[colKey])}
+                                      disabled={busyId.startsWith(`${u.id}:`)}
+                                      onChange={() => togglePermission(u, colKey, clientKey, fullLabel)}
+                                      aria-label={`${fullLabel} untuk ${u.full_name || u.email}`}
+                                    />
+                                    <span>{shortLabel}</span>
+                                  </label>
+                                ))}
+                              </div>
+                            )}
+                          </td>
                           <td>{u.articleCount || 0}</td>
                           <td>{formatDateTime(u.last_sign_in_at)}</td>
                           <td>
                             <div className="bdp-row-actions">
+                              <Link to={`/profil/${u.id}`} target="_blank">Profil</Link>
                               {locked ? (
                                 <small className="bdp-muted" title="Email admin utama tidak dapat diubah perannya">🔒 Terkunci</small>
                               ) : (
@@ -229,7 +280,7 @@ export function UsersPage() {
                     })}
                     {!items.length ? (
                       <tr>
-                        <td colSpan={6} className="bdp-muted">
+                        <td colSpan={7} className="bdp-muted">
                           Belum ada pengguna yang cocok. Pengguna akan otomatis tercatat setelah pertama kali masuk dengan Google.
                         </td>
                       </tr>

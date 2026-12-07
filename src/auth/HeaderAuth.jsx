@@ -6,7 +6,7 @@ const Link = Oo;
 const useLocation = Ca;
 
 export function HeaderAuth() {
-  const { user, authLoaded, openLogin, logout, isAdmin } = usePortal();
+  const { user, authLoaded, openLogin, logout, isAdmin, hasAnyPermission, canWrite, canEdit } = usePortal();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const wrapRef = useRef(null);
@@ -75,15 +75,24 @@ export function HeaderAuth() {
             <strong>{user.name}</strong>
             <span>{user.email}</span>
           </div>
+          <Link to="/profil" role="menuitem" onClick={() => setOpen(false)}>👤 Profil Saya</Link>
+          <Link to="/room-chat" role="menuitem" onClick={() => setOpen(false)}>💬 Room Chat</Link>
+          <Link to="/sorotan" role="menuitem" onClick={() => setOpen(false)}>✨ Sorotan</Link>
+          {hasAnyPermission ? (
+            <Link to="/kontribusi" role="menuitem" onClick={() => setOpen(false)}>🤝 Kontribusi</Link>
+          ) : null}
+          {!isAdmin && (canWrite || canEdit) ? (
+            <Link to="/admin/buat-artikel" role="menuitem" onClick={() => setOpen(false)}>✍️ Tulis / Kelola Artikel</Link>
+          ) : null}
           {isAdmin ? (
             <>
+              <div className="bdp-header-dropdown-divider" aria-hidden="true" />
               <Link to="/admin/pengaturan" role="menuitem" onClick={() => setOpen(false)}>⚙️ Pengaturan</Link>
               <Link to="/admin/buat-artikel" role="menuitem" onClick={() => setOpen(false)}>✍️ Buat Artikel</Link>
               <Link to="/admin/users" role="menuitem" onClick={() => setOpen(false)}>👥 Data User</Link>
             </>
-          ) : (
-            <Link to="/artikel" role="menuitem" onClick={() => setOpen(false)}>📚 Baca Artikel BDP</Link>
-          )}
+          ) : null}
+          <div className="bdp-header-dropdown-divider" aria-hidden="true" />
           <button type="button" role="menuitem" onClick={handleLogout} disabled={busy}>
             {busy ? 'Keluar...' : 'Keluar'}
           </button>

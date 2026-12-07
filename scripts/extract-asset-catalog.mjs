@@ -35,21 +35,25 @@ function slugify(text) {
 
 const items = [];
 const seenSlot = new Set();
-function add({ slotKey, page, pageLabel, section, title, kind = 'image', defaultUrl, alt = '' }) {
+function add({ slotKey, page, pageLabel, section, title, kind = 'image', defaultUrl, alt = '', aliases = [] }) {
   if (!defaultUrl) return;
   if (seenSlot.has(slotKey)) throw new Error(`[catalog] Duplikat slotKey: ${slotKey}`);
   seenSlot.add(slotKey);
-  items.push({ slotKey, page, pageLabel, section, title, kind, defaultUrl, alt: alt || title });
+  const entry = { slotKey, page, pageLabel, section, title, kind, defaultUrl, alt: alt || title };
+  if (aliases.length) entry.aliases = aliases;
+  items.push(entry);
 }
 
 // 1. Global — Header logo, popup Terms/The End Version, favicon, musik latar.
-const LOGO_URL = 'https://cdn.phototourl.com/free/2026-04-23-7c5b3087-d424-412c-83d9-43f7388cabf9.jpg';
+const LOGO_URL = '/assets/portal/logo-smk-globin.png';
+const LEGACY_LOGO_URL = 'https://cdn.phototourl.com/free/2026-04-23-7c5b3087-d424-412c-83d9-43f7388cabf9.jpg';
 add({
   slotKey: 'global.header-logo',
   page: 'global', pageLabel: 'Global / Semua Halaman',
-  section: 'Header atas (kiri) — di samping judul BDP 2023-2026',
-  title: 'Logo BDP 2023-2026 di Header',
+  section: 'Header atas (kiri) — di samping judul BDP 2023-2026 & avatar Tanya AI',
+  title: 'Logo SMK Globin Bogor di Header',
   defaultUrl: LOGO_URL,
+  aliases: [LEGACY_LOGO_URL],
 });
 add({
   slotKey: 'global.popup-video-poster',
@@ -178,7 +182,33 @@ add({
   defaultUrl: 'https://api.dicebear.com/7.x/pixel-art/svg?seed=user',
 });
 
-// 9. Artikel — gambar default artikel bawaan & foto lokal Yogya
+// 9. Challenge Success, Kata Kita & Kontribusi — aset portal komunitas
+add({
+  slotKey: 'challenge-success.roadmap',
+  page: 'challenge-success', pageLabel: 'Challenge Success (/challenge-success)',
+  section: 'Peta perjalanan utama (tanpa kartu) — 1 Kunjungan Industri → 2 PKL → 3 Sidang → 4 Ujian',
+  title: 'Roadmap Challenge Success',
+  defaultUrl: '/assets/portal/challenge-roadmap.webp',
+  alt: 'Roadmap Challenge Success: Kunjungan Industri, PKL, Sidang, dan Ujian — Successfully Passed',
+});
+add({
+  slotKey: 'kontribusi.banner',
+  page: 'kontribusi', pageLabel: 'Kontribusi (/kontribusi)',
+  section: 'Banner modal di bagian atas halaman Kontribusi',
+  title: 'Foto Banner Halaman Kontribusi',
+  defaultUrl: 'https://cdn.phototourl.com/free/2026-04-23-e8e1f57a-6426-409c-bb44-cc0048394005.jpg',
+  alt: 'Banner Kontribusi BDP 2023-2026',
+});
+add({
+  slotKey: 'kontribusi.qris',
+  page: 'kontribusi', pageLabel: 'Kontribusi (/kontribusi)',
+  section: 'Modal pembayaran "Bayar" — kode QRIS Boosteryuk',
+  title: 'QRIS Pembayaran Kontribusi (Boosteryuk)',
+  defaultUrl: '/assets/portal/qris-kontribusi.png',
+  alt: 'QRIS Boosteryuk untuk pembayaran kontribusi BDP',
+});
+
+// 10. Artikel — gambar default artikel bawaan & foto lokal Yogya
 const { ARTIKEL_LIST } = await import('../src/artikel/articles.js');
 for (const art of ARTIKEL_LIST) {
   if (art.image) {
