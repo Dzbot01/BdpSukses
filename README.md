@@ -55,9 +55,12 @@ Browser (React SPA)
   tetap tampil sebagai fallback offline dan digabung dengan artikel dari Supabase.
 - **Penyesuaian UI**: logo header & favicon memakai logo SMK Globin Bogor; header datar tanpa kartu di
   `scrollY = 0` (ikon/teks otomatis terang di atas `/kata-kita` yang kini tanpa animasi background) lalu
-  berubah menjadi kartu putih transparan (*backdrop blur*) saat di-scroll; menu **Artikel** dipindah ke
-  dekat bawah sebelum More/About; sidemenu diberi ruang bawah tambahan; `/challenge-success` memakai
-  gambar roadmap jalan berliku transparan tanpa kartu.
+  berubah menjadi kartu putih transparan (*backdrop blur*) saat di-scroll; **sidemenu berada di luar
+  `<header>`** sehingga tidak terpotong *backdrop-filter* kartu header, dan pada layar **desktop (≥1024px)
+  sidemenu selalu terbuka berwarna putih** dengan header/konten/footer bergeser 18rem di kanannya;
+  urutan menu bawah: Artikel, Sorotan, Room Chat, More, About, About Dev; logout dari menu akun selalu
+  mengarahkan kembali ke Dashboard (`/`); `/challenge-success` memakai gambar roadmap jalan berliku
+  transparan tanpa kartu.
 
 ---
 

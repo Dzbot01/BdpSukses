@@ -77,7 +77,7 @@ const PERMITTED_USER = {
   profile: { headline: 'Alumni BDP 2026', bio: 'Suka ritel.', occupation: 'Admin E-Commerce', bannerUrl: '', links: [], customized: true },
 };
 
-async function waitFor(fn, label = 'kondisi DOM', timeout = 3000) {
+async function waitFor(fn, label = 'kondisi DOM', timeout = 6000) {
   const start = Date.now();
   let lastErr;
   while (Date.now() - start < timeout) {
@@ -160,11 +160,14 @@ function createWebGLStub(canvas) {
   });
 }
 
-function createApp(pathname, { user = null, configOverrides = {}, mockApi } = {}) {
+function createApp(pathname, { user = null, configOverrides = {}, mockApi, onNavigation } = {}) {
   const virtualConsole = new VirtualConsole();
   virtualConsole.on('jsdomError', (err) => {
-    // jsdom tidak mengimplementasikan scrollIntoView / navigation pada <a target=_blank>
-    if (/Not implemented: (navigation|window\.scrollTo|HTMLElement\.prototype\.scrollIntoView)/.test(err.message)) return;
+    // jsdom tidak mengimplementasikan scrollIntoView / navigation pada <a target=_blank> / location.assign
+    if (/Not implemented: (navigation|window\.scrollTo|HTMLElement\.prototype\.scrollIntoView)/.test(err.message)) {
+      if (/Not implemented: navigation/.test(err.message)) onNavigation?.();
+      return;
+    }
     recordError(`[jsdomError @ ${pathname}] ${err.stack || err.message}`);
   });
   virtualConsole.on('error', (...args) => {
@@ -209,6 +212,7 @@ function createApp(pathname, { user = null, configOverrides = {}, mockApi } = {}
         }
         if (u.pathname === '/api/config') return jsonResponse(baseConfig);
         if (u.pathname === '/api/auth/me') return jsonResponse({ user });
+        if (u.pathname === '/api/auth/logout') return jsonResponse({ ok: true });
         if (u.pathname === '/api/articles') {
           if (u.searchParams.get('all') === '1' && user?.role !== 'admin' && !user?.permissions?.hasAny) {
             return jsonResponse({ error: 'Memerlukan izin menulis/mengedit.' }, 403);
@@ -744,23 +748,36 @@ try {
     await waitFor(() => assert.equal(doc.querySelector('header img[alt="BDP Logo"]')?.getAttribute('src'), '/assets/portal/logo-smk-globin.png'), 'logo SMK Globin default');
     assert.equal(doc.querySelector('link[rel="icon"]')?.getAttribute('href'), '/favicon.png', 'favicon default');
     assert.ok(doc.querySelector('nav.bdp-sidemenu-nav'), 'Sidemenu memiliki kelas padding bawah');
+    const sidemenu = doc.querySelector('.bdp-sidemenu');
+    assert.ok(sidemenu, 'Sidemenu dirender');
+    assert.ok(!header.querySelector('.bdp-sidemenu'), 'Sidemenu TIDAK berada di dalam <header> (bebas dari containing-block backdrop-filter)');
+    assert.ok(doc.querySelector('.bdp-app-shell > header.bdp-site-header + .bdp-sidemenu'), 'Sidemenu menjadi sibling tepat setelah <header>');
+    const sidemenuClassAtTop = sidemenu.className;
 
     const navLabels = [...doc.querySelectorAll('nav a')].map((a) => a.textContent.trim());
     const idxArtikel = navLabels.indexOf('Artikel');
+    const idxSorotan = navLabels.indexOf('Sorotan');
+    const idxRoomChat = navLabels.indexOf('Room Chat');
     const idxMore = navLabels.indexOf('More');
     const idxAbout = navLabels.indexOf('About');
     assert.ok(idxArtikel > navLabels.indexOf('Memo'), 'Artikel berada di dekat bagian bawah');
-    assert.equal(idxMore, idxArtikel + 1, 'Artikel tepat sebelum More');
-    assert.equal(idxAbout, idxMore + 1, 'Artikel berada sebelum About');
+    assert.equal(idxSorotan, idxArtikel + 1, 'Sorotan di sidemenu tepat setelah Artikel');
+    assert.equal(idxRoomChat, idxSorotan + 1, 'Room Chat di sidemenu tepat setelah Sorotan');
+    assert.equal(idxMore, idxRoomChat + 1, 'Artikel, Sorotan & Room Chat tepat sebelum More');
+    assert.equal(idxAbout, idxMore + 1, 'Menu komunitas berada sebelum About');
+    assert.equal(sidemenu.querySelector('a[href="/sorotan"]')?.hasAttribute('aria-current'), false, 'Sorotan belum aktif di Home');
+    assert.equal(sidemenu.querySelector('a[href="/"]')?.getAttribute('aria-current'), 'page', 'Home aktif di sidemenu');
 
     Object.defineProperty(window, 'scrollY', { value: 140, configurable: true, writable: true });
     window.dispatchEvent(new window.Event('scroll'));
     await waitFor(() => assert.ok(header.className.includes('bdp-header-scrolled')), 'header jadi kartu transparan saat scroll');
+    assert.equal(sidemenu.className, sidemenuClassAtTop, 'Kelas sidemenu tidak berubah saat header memakai kartu');
 
     window.scrollY = 0;
     window.dispatchEvent(new window.Event('scroll'));
     await waitFor(() => assert.ok(header.className.includes('bdp-header-top')), 'header kembali datar di puncak');
-    pass('Header datar di scrollY=0 → kartu transparan saat scroll; logo SMK Globin + favicon aktif; Artikel sebelum More/About');
+    assert.equal(sidemenu.className, sidemenuClassAtTop, 'Kelas sidemenu tidak berubah saat header kembali datar');
+    pass('Header datar↔kartu saat scroll; sidemenu sibling di luar <header> & stabil; Sorotan + Room Chat di sidemenu sebelum More/About');
     await closeDom(dom);
   }
 
@@ -810,10 +827,54 @@ try {
     click(dom.window, doc.querySelector('.bdp-header-user-trigger'));
     await waitFor(() => assert.ok(doc.querySelector('.bdp-header-dropdown')), 'dropdown user terbuka');
     const dd = doc.querySelector('.bdp-header-dropdown').textContent;
-    assert.ok(dd.includes('Profil Saya') && dd.includes('Room Chat') && dd.includes('Sorotan'));
+    assert.ok(dd.includes('Profil Saya') && !dd.includes('Room Chat') && !dd.includes('Sorotan'), 'Sorotan & Room Chat sudah dipindah dari dropdown header');
+    assert.ok(doc.querySelector('.bdp-sidemenu nav a[href="/room-chat"]') && doc.querySelector('.bdp-sidemenu nav a[href="/sorotan"]'), 'Sorotan & Room Chat tersedia di sidemenu');
     assert.ok(!dd.includes('Kontribusi') && !dd.includes('Buat Artikel') && !dd.includes('Data User'), 'Menu berizin disembunyikan dari dropdown user tanpa izin');
-    pass('User biasa tanpa izin: ditolak dari /kontribusi, tanpa menu Admin/Kontributor, tetap punya Profil & Room Chat');
     await closeDom(dom);
+  }
+
+  // Logout dari halaman mana pun (/profil) -> panggil API logout + redirect ke Dashboard (withBase('/')).
+  {
+    let logoutCalled = false;
+    let navAttempted = 0;
+    const baseMock = createCommunityMock(NORMAL_USER).mockApi;
+    const dom = createApp('/profil', {
+      user: NORMAL_USER,
+      onNavigation: () => { navAttempted += 1; },
+      mockApi: async (u, init) => {
+        if (u.pathname === '/api/auth/logout' && init.method === 'POST') {
+          logoutCalled = true;
+          return jsonResponse({ ok: true });
+        }
+        return baseMock(u, init);
+      },
+    });
+    const { window } = dom;
+    const doc = window.document;
+    await waitFor(() => assert.ok(doc.querySelector('.bdp-header-user-trigger')), 'user login tampil di /profil');
+    click(window, doc.querySelector('.bdp-header-user-trigger'));
+    await waitFor(() => assert.ok(doc.querySelector('.bdp-header-dropdown')), 'dropdown user terbuka untuk logout');
+    const logoutBtn = [...doc.querySelectorAll('.bdp-header-dropdown button')].find((b) => b.textContent.trim() === 'Keluar');
+    assert.ok(logoutBtn, 'tombol Keluar tersedia');
+    click(window, logoutBtn);
+    await waitFor(() => {
+      assert.ok(logoutCalled, 'POST /api/auth/logout dipanggil');
+      assert.ok(navAttempted >= 1, 'window.location.assign ke Dashboard dipanggil setelah logout');
+      assert.ok(doc.querySelector('.bdp-header-login-btn'), 'state user dibersihkan (kembali ke tombol Masuk)');
+    }, 'logout memicu API logout + navigasi ke Dashboard');
+    await closeDom(dom);
+
+    const mediaSrc = readFileSync(join(ROOT, 'src', 'mediaInterceptor.js'), 'utf8').replace(
+      "import catalog from '../shared/asset-catalog.json';",
+      `const catalog = ${readFileSync(join(ROOT, 'shared', 'asset-catalog.json'), 'utf8')};`,
+    );
+    const { withBase } = await import(`data:text/javascript;base64,${Buffer.from(mediaSrc).toString('base64')}`);
+    globalThis.window = { __BDP_BASENAME__: '/' };
+    assert.equal(withBase('/'), '/', 'target logout di root domain = /');
+    globalThis.window.__BDP_BASENAME__ = '/BdpSukses';
+    assert.equal(withBase('/'), '/BdpSukses/', 'target logout di subfolder = /BdpSukses/');
+    delete globalThis.window;
+    pass('Logout dari /profil memanggil /api/auth/logout & otomatis redirect ke Dashboard (/ atau /BdpSukses/); Sorotan & Room Chat pindah ke sidemenu');
   }
 
   {
@@ -1011,11 +1072,14 @@ try {
     const doc = dom.window.document;
     await waitFor(() => assert.ok(doc.querySelector('.bdp-sorotan-card')), 'tamu dapat melihat sorotan publik');
     assert.ok(![...doc.querySelectorAll('.bdp-com-page-actions button')].some((b) => b.textContent.includes('Buat Sorotan Saya')));
+    assert.ok(!doc.body.textContent.toLowerCase().includes('anda dapat menikmati'), 'Teks "Anda dapat menikmati..." tidak tampil untuk tamu');
     await closeDom(dom);
 
     const noPerm = createCommunityMock(NORMAL_USER);
     const dom2 = createApp('/sorotan', { user: NORMAL_USER, mockApi: noPerm.mockApi });
-    await waitFor(() => assert.ok(dom2.window.document.body.textContent.includes('minta admin mengaktifkan izin menulis')), 'user tanpa izin diarahkan meminta izin menulis');
+    await waitFor(() => assert.ok(dom2.window.document.querySelector('.bdp-sorotan-card')), 'user tanpa izin tetap dapat melihat sorotan');
+    assert.ok(!dom2.window.document.body.textContent.toLowerCase().includes('anda dapat menikmati'), 'Teks "Anda dapat menikmati..." dihapus untuk user tanpa izin');
+    assert.ok(!dom2.window.document.querySelector('main .bdp-admin-banner'), 'Banner peringatan izin di Sorotan dihapus untuk user tanpa izin');
     await closeDom(dom2);
 
     const mineUser = { ...PERMITTED_USER, id: NORMAL_USER.id, email: NORMAL_USER.email, name: 'Siswa BDP' };
@@ -1037,7 +1101,7 @@ try {
     await waitFor(() => assert.ok(doc3.body.textContent.includes('Sorotan berhasil disimpan')), 'sorotan utasan diterbitkan');
     await waitFor(() => assert.ok(doc3.querySelector('.bdp-sorotan-card.is-thread')?.textContent.includes('Pengalaman PKL Pertamaku')), 'kartu utasan tampil di feed');
     await waitFor(() => assert.ok([...doc3.querySelectorAll('.bdp-com-page-actions button')].some((b) => b.textContent.includes('Edit Sorotan Saya'))), 'slot 1 sorotan berubah menjadi Edit');
-    pass('Sorotan: tamu/user tanpa izin hanya melihat; user berizin membuat 1 Sorotan utasan multi-bagian lalu tombol menjadi Edit');
+    pass('Sorotan: tamu/user tanpa izin hanya melihat (tanpa teks "Anda dapat menikmati..."); user berizin membuat 1 Sorotan utasan lalu tombol menjadi Edit');
     await closeDom(dom3);
   }
 

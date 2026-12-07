@@ -385,11 +385,6 @@ export function SorotanPage() {
       }
     >
       <Notice notice={notice} onDismiss={() => setNotice(null)} />
-      {user && !isAdmin && !canWrite && !canEdit ? (
-        <div className="bdp-admin-banner is-warning" role="status">
-          Anda dapat menikmati semua Sorotan di halaman ini. Untuk membuat Sorotan sendiri (1 per pengguna), minta admin mengaktifkan <strong>izin menulis</strong> pada akun Anda.
-        </div>
-      ) : null}
       {user && mine && !canEditOwn ? (
         <div className="bdp-admin-banner is-warning" role="status">
           Izin menulis/mengedit Anda sedang dicabut admin. Sorotan Anda tetap tampil, tetapi hanya dapat diubah setelah izin diaktifkan kembali.
