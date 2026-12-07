@@ -160,7 +160,7 @@ function createWebGLStub(canvas) {
   });
 }
 
-function createApp(pathname, { user = null, configOverrides = {}, mockApi, onNavigation } = {}) {
+function createApp(pathname, { user = null, configOverrides = {}, mockApi, onNavigation, extraBeforeParse } = {}) {
   const virtualConsole = new VirtualConsole();
   virtualConsole.on('jsdomError', (err) => {
     // jsdom tidak mengimplementasikan scrollIntoView / navigation pada <a target=_blank> / location.assign
@@ -241,6 +241,7 @@ function createApp(pathname, { user = null, configOverrides = {}, mockApi, onNav
       };
       window.addEventListener('error', (e) => recordError(`[window.onerror @ ${pathname}] ${e.message}`));
       window.addEventListener('unhandledrejection', (e) => recordError(`[unhandledrejection @ ${pathname}] ${e.reason?.stack || e.reason}`));
+      extraBeforeParse?.(window);
     },
   });
   for (const match of html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)) {
@@ -450,10 +451,24 @@ function createCommunityMock(initialUser) {
       }
       if (method === 'POST') {
         if (state.highlights.some((h) => h.userId === me.id)) return jsonResponse({ error: 'Setiap pengguna hanya dapat memiliki 1 Sorotan.' }, 409);
-        const item = { userId: me.id, ...body, createdAt: '2026-12-06T12:00:00Z', updatedAt: '2026-12-06T12:00:00Z', author: { id: me.id, name: me.name, avatar: '', headline: '' } };
+        const item = { id: me.id, userId: me.id, ...body, createdAt: '2026-12-06T12:00:00Z', updatedAt: '2026-12-06T12:00:00Z', author: { id: me.id, name: me.name, avatar: '', headline: '' } };
         state.highlights.unshift(item);
         return jsonResponse({ ok: true, item }, 201);
       }
+    }
+    const hlMatch = p.match(/^\/api\/highlights\/([^/]+)$/);
+    if (hlMatch && (method === 'PUT' || method === 'PATCH' || method === 'DELETE')) {
+      const target = decodeURIComponent(hlMatch[1]);
+      if (target !== me?.id && me?.role !== 'admin') return jsonResponse({ error: 'Bukan pemilik sorotan.' }, 403);
+      const idx = state.highlights.findIndex((h) => h.userId === target);
+      if (method === 'DELETE') {
+        if (idx >= 0) state.highlights.splice(idx, 1);
+        return jsonResponse({ ok: true });
+      }
+      if (idx === -1) return jsonResponse({ error: 'Sorotan tidak ditemukan.' }, 404);
+      const updated = { ...state.highlights[idx], ...body, id: target, userId: target, updatedAt: '2026-12-06T13:00:00Z' };
+      state.highlights[idx] = updated;
+      return jsonResponse({ ok: true, item: updated });
     }
     return null;
   };
@@ -754,6 +769,17 @@ try {
     assert.ok(doc.querySelector('.bdp-app-shell > header.bdp-site-header + .bdp-sidemenu'), 'Sidemenu menjadi sibling tepat setelah <header>');
     const sidemenuClassAtTop = sidemenu.className;
 
+    // Judul teks header dipindah ke header sidemenu menggantikan "Navigator".
+    assert.ok(!header.querySelector('h1') && !header.textContent.includes('BDP 2023-2026'), 'Judul teks di header atas dihapus');
+    assert.equal(header.querySelector('.bdp-header-logo-link')?.getAttribute('aria-label'), 'BDP 2023-2026 — Beranda', 'Link logo header tetap aksesibel');
+    const sideHead = doc.querySelector('.bdp-sidemenu-head');
+    assert.ok(!sideHead?.textContent.includes('Navigator'), 'Teks Navigator dihapus dari header sidemenu');
+    assert.equal(sideHead?.querySelector('.bdp-sidemenu-brand .bdp-sidemenu-title')?.textContent, 'BDP 2023-2026', 'Judul BDP 2023-2026 tampil di header sidemenu');
+    await waitFor(
+      () => assert.equal(sideHead?.querySelector('.bdp-sidemenu-brand-logo')?.getAttribute('src'), '/assets/portal/logo-smk-globin.png'),
+      'logo brand sidemenu mengikuti override global.header-logo',
+    );
+
     const navLabels = [...doc.querySelectorAll('nav a')].map((a) => a.textContent.trim());
     const idxArtikel = navLabels.indexOf('Artikel');
     const idxSorotan = navLabels.indexOf('Sorotan');
@@ -765,8 +791,8 @@ try {
     assert.equal(idxRoomChat, idxSorotan + 1, 'Room Chat di sidemenu tepat setelah Sorotan');
     assert.equal(idxMore, idxRoomChat + 1, 'Artikel, Sorotan & Room Chat tepat sebelum More');
     assert.equal(idxAbout, idxMore + 1, 'Menu komunitas berada sebelum About');
-    assert.equal(sidemenu.querySelector('a[href="/sorotan"]')?.hasAttribute('aria-current'), false, 'Sorotan belum aktif di Home');
-    assert.equal(sidemenu.querySelector('a[href="/"]')?.getAttribute('aria-current'), 'page', 'Home aktif di sidemenu');
+    assert.equal(sidemenu.querySelector('nav a[href="/sorotan"]')?.hasAttribute('aria-current'), false, 'Sorotan belum aktif di Home');
+    assert.equal(sidemenu.querySelector('nav a[href="/"]')?.getAttribute('aria-current'), 'page', 'Home aktif di sidemenu');
 
     Object.defineProperty(window, 'scrollY', { value: 140, configurable: true, writable: true });
     window.dispatchEvent(new window.Event('scroll'));
@@ -777,7 +803,30 @@ try {
     window.dispatchEvent(new window.Event('scroll'));
     await waitFor(() => assert.ok(header.className.includes('bdp-header-top')), 'header kembali datar di puncak');
     assert.equal(sidemenu.className, sidemenuClassAtTop, 'Kelas sidemenu tidak berubah saat header kembali datar');
-    pass('Header datar↔kartu saat scroll; sidemenu sibling di luar <header> & stabil; Sorotan + Room Chat di sidemenu sebelum More/About');
+    pass('Header datar↔kartu saat scroll; judul pindah ke header sidemenu (tanpa Navigator); Sorotan + Room Chat di sidemenu sebelum More/About');
+    await closeDom(dom);
+  }
+
+  // Home Hero: 2 tombol lama dihapus -> 1 CTA profesional "Jelajahi" menuju /sorotan.
+  {
+    const dom = createApp('/', { user: null, mockApi: createCommunityMock(null).mockApi });
+    const { window } = dom;
+    const doc = window.document;
+    await waitFor(() => assert.ok(doc.body.textContent.includes('Building Dreams Together')), 'Home hero tampil');
+    const wrap = doc.querySelector('main .bdp-home-cta-wrap');
+    assert.ok(wrap, 'wrapper CTA Home tersedia');
+    assert.equal(wrap.children.length, 1, 'hanya 1 elemen CTA di hero');
+    const cta = wrap.querySelector('a.bdp-home-explore-cta');
+    assert.ok(cta, 'CTA memakai komponen profesional bdp-home-explore-cta');
+    assert.equal(cta.textContent.trim(), 'Jelajahi', 'label tombol persis Jelajahi');
+    assert.equal(cta.getAttribute('href'), '/sorotan', 'CTA mengarah ke /sorotan');
+    assert.ok(!doc.querySelector('main .uiverse-button'), 'tombol Uiverse lama dihapus');
+    assert.ok(!doc.querySelector('main section')?.textContent.includes('Lihat Galeri'), 'tombol Lihat Galeri lama dihapus');
+    assert.equal(doc.querySelectorAll('main section .cartoon-button').length, 0, 'tidak ada tombol kartun lama di hero');
+    click(window, cta);
+    await waitFor(() => assert.equal(window.location.pathname, '/sorotan'), 'klik Jelajahi berpindah ke /sorotan');
+    await waitFor(() => assert.ok(doc.querySelector('main .bdp-sorotan-card')), 'halaman Sorotan tampil setelah klik Jelajahi');
+    pass('Home: 2 tombol lama diganti 1 tombol profesional "Jelajahi" yang mengarah ke /sorotan');
     await closeDom(dom);
   }
 
@@ -1073,6 +1122,7 @@ try {
     await waitFor(() => assert.ok(doc.querySelector('.bdp-sorotan-card')), 'tamu dapat melihat sorotan publik');
     assert.ok(![...doc.querySelectorAll('.bdp-com-page-actions button')].some((b) => b.textContent.includes('Buat Sorotan Saya')));
     assert.ok(!doc.body.textContent.toLowerCase().includes('anda dapat menikmati'), 'Teks "Anda dapat menikmati..." tidak tampil untuk tamu');
+    assert.ok(!doc.querySelector('main [aria-label="Filter jenis sorotan"]') && !doc.querySelector('main .bdp-com-chip-group'), 'Tombol filter Semua/Gambar/Video/Utasan dihapus');
     await closeDom(dom);
 
     const noPerm = createCommunityMock(NORMAL_USER);
@@ -1101,8 +1151,89 @@ try {
     await waitFor(() => assert.ok(doc3.body.textContent.includes('Sorotan berhasil disimpan')), 'sorotan utasan diterbitkan');
     await waitFor(() => assert.ok(doc3.querySelector('.bdp-sorotan-card.is-thread')?.textContent.includes('Pengalaman PKL Pertamaku')), 'kartu utasan tampil di feed');
     await waitFor(() => assert.ok([...doc3.querySelectorAll('.bdp-com-page-actions button')].some((b) => b.textContent.includes('Edit Sorotan Saya'))), 'slot 1 sorotan berubah menjadi Edit');
-    pass('Sorotan: tamu/user tanpa izin hanya melihat (tanpa teks "Anda dapat menikmati..."); user berizin membuat 1 Sorotan utasan lalu tombol menjadi Edit');
+    assert.ok(!doc3.querySelector('main [aria-label="Filter jenis sorotan"]'), 'User berizin juga tidak melihat chip filter Sorotan');
+    pass('Sorotan: tanpa tombol filter & tanpa teks "Anda dapat menikmati..."; user berizin membuat 1 Sorotan utasan lalu tombol menjadi Edit');
     await closeDom(dom3);
+  }
+
+  // M. Sorotan video/gambar + caption, Bagikan (URL share + WhatsApp + Salin), & deep-link /sorotan/:id
+  {
+    const mediaUser = {
+      ...PERMITTED_USER,
+      id: '55555555-5555-4555-8555-555555555555',
+      email: 'kreatif@gmail.com',
+      name: 'Alumni Kreatif',
+    };
+    const copiedUrls = [];
+    const mediaMock = createCommunityMock(mediaUser);
+    const dom = createApp('/sorotan', {
+      user: mediaUser,
+      mockApi: mediaMock.mockApi,
+      extraBeforeParse: (w) => {
+        Object.defineProperty(w.navigator, 'clipboard', {
+          configurable: true,
+          value: { writeText: async (text) => { copiedUrls.push(text); } },
+        });
+      },
+    });
+    const { window } = dom;
+    const doc = window.document;
+    await waitFor(() => assert.ok([...doc.querySelectorAll('button')].some((b) => b.textContent.includes('Buat Sorotan Saya'))), 'tombol buat sorotan media tampil');
+    click(window, [...doc.querySelectorAll('button')].find((b) => b.textContent.includes('Buat Sorotan Saya')));
+    await waitFor(() => assert.ok(doc.getElementById('sorotan-title')), 'modal buat sorotan gambar terbuka');
+    assert.equal(doc.querySelector('input[name="sorotan-kind"]:checked')?.value, 'image', 'default jenis sorotan adalah gambar');
+    setInput(window, doc.getElementById('sorotan-title'), 'Produk Display PKL');
+    setInput(window, doc.querySelector('input[aria-label="Gambar Sorotan *"]'), 'https://cdn.example.com/display-pkl.jpg');
+    setInput(window, doc.getElementById('sorotan-caption'), 'Caption: menyusun etalase minuman agar menarik pelanggan.');
+    click(window, [...doc.querySelectorAll('button[type="submit"]')].find((b) => b.textContent.includes('Terbitkan Sorotan')));
+    await waitFor(() => assert.ok(doc.querySelector('.bdp-sorotan-card.is-image')?.textContent.includes('Produk Display PKL')), 'sorotan gambar terbit');
+    assert.ok(doc.querySelector('.bdp-sorotan-card.is-image .bdp-sorotan-caption')?.textContent.includes('menyusun etalase minuman'), 'caption gambar tampil');
+    assert.equal(doc.querySelector('.bdp-sorotan-card.is-image .bdp-sorotan-image-btn img')?.getAttribute('src'), 'https://cdn.example.com/display-pkl.jpg');
+
+    // Edit menjadi video YouTube + caption pada slot yang sama.
+    click(window, [...doc.querySelectorAll('.bdp-com-page-actions button')].find((b) => b.textContent.includes('Edit Sorotan Saya')));
+    await waitFor(() => assert.ok(doc.getElementById('sorotan-title')), 'modal edit sorotan terbuka');
+    click(window, doc.querySelector('input[name="sorotan-kind"][value="video"]'));
+    await waitFor(() => assert.ok(doc.querySelector('input[aria-label="Video Sorotan *"]')), 'input video tampil');
+    setInput(window, doc.querySelector('input[aria-label="Video Sorotan *"]'), 'https://youtu.be/dQw4w9WgXcQ');
+    setInput(window, doc.getElementById('sorotan-caption'), 'Caption video: rangkuman kegiatan kunjungan industri.');
+    click(window, [...doc.querySelectorAll('button[type="submit"]')].find((b) => b.textContent.includes('Simpan Perubahan')));
+    await waitFor(() => assert.ok(doc.querySelector('.bdp-sorotan-card.is-video')?.textContent.includes('Caption video: rangkuman kegiatan kunjungan industri.')), 'sorotan video + caption tampil');
+    assert.equal(mediaMock.state.highlights.filter((h) => h.userId === mediaUser.id).length, 1, 'tetap 1 slot per user');
+
+    // Tombol Bagikan -> modal URL share + tautan WhatsApp + salin URL.
+    const ownVideoCard = doc.querySelector(`#sorotan-${mediaUser.id}`);
+    click(window, ownVideoCard.querySelector('.bdp-sorotan-share-btn'));
+    await waitFor(() => assert.ok(doc.getElementById('sorotan-share-url')), 'modal Bagikan terbuka');
+    const expectedUrl = `http://localhost:4173/sorotan/${mediaUser.id}`;
+    assert.equal(doc.getElementById('sorotan-share-url').value, expectedUrl, 'URL share mengarah ke /sorotan/:id');
+    const waLink = doc.querySelector('a.bdp-sorotan-wa-btn');
+    assert.ok(waLink?.getAttribute('href').startsWith('https://wa.me/?text='), 'tautan wa.me tersedia');
+    assert.ok(decodeURIComponent(waLink.getAttribute('href')).includes(expectedUrl), 'pesan WhatsApp memuat URL share');
+    click(window, [...doc.querySelectorAll('.bdp-com-modal button')].find((b) => b.textContent.includes('Salin URL')));
+    await waitFor(() => assert.ok(doc.querySelector('.bdp-sorotan-share-feedback')), 'umpan balik tersalin tampil');
+    assert.deepEqual(copiedUrls, [expectedUrl], 'clipboard menerima URL share persis');
+    click(window, [...doc.querySelectorAll('.bdp-com-modal button')].find((b) => b.textContent.trim() === 'Tutup'));
+    await closeDom(dom);
+
+    // Deep-link dari WhatsApp (/sorotan/:id) memfokuskan 1 kartu + tombol kembali ke semua Sorotan.
+    const guestMock = createCommunityMock(null);
+    const focusDom = createApp(`/sorotan/${PERMITTED_USER.id}`, { user: null, mockApi: guestMock.mockApi });
+    const fw = focusDom.window;
+    const fdoc = fw.document;
+    await waitFor(() => assert.ok(fdoc.querySelector('.bdp-sorotan-grid.is-single-focus .bdp-sorotan-card')), 'tampilan fokus 1 sorotan tampil');
+    assert.equal(fdoc.querySelectorAll('main .bdp-sorotan-card').length, 1, 'hanya sorotan yang dibagikan ditampilkan');
+    assert.ok(fdoc.querySelector(`#sorotan-${PERMITTED_USER.id}`)?.textContent.includes('Momen Sidang 2026'));
+    const backAll = [...fdoc.querySelectorAll('main a')].find((a) => a.textContent.includes('Lihat Semua Sorotan'));
+    click(fw, backAll);
+    await waitFor(() => assert.equal(fw.location.pathname, '/sorotan'), 'kembali ke /sorotan');
+    await waitFor(() => assert.ok(!fdoc.querySelector('.bdp-sorotan-grid.is-single-focus')), 'tampilan kembali ke feed penuh');
+    await closeDom(focusDom);
+
+    const missingDom = createApp('/sorotan/99999999-9999-4999-8999-999999999999', { user: null, mockApi: createCommunityMock(null).mockApi });
+    await waitFor(() => assert.ok(missingDom.window.document.querySelector('main')?.textContent.includes('Sorotan tidak ditemukan')), 'ID tak dikenal menampilkan state ramah');
+    await closeDom(missingDom);
+    pass('Sorotan: user berizin memposting gambar/video + caption; Bagikan menghasilkan URL /sorotan/:id (Salin & WhatsApp) & deep-link fokus berfungsi');
   }
 
   console.log(results.join('\n'));

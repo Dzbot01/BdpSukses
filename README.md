@@ -14,7 +14,8 @@ serta mekanisme fallback universal agar **refresh / deep-link tidak pernah 404**
 Browser (React SPA)
  ├── /assets/*, /* (non-API) ──────────► Cloudflare Static Assets (SPA fallback -> index.html)
  │                                       key Supabase TIDAK PERNAH masuk bundle / HTML klien
- └── /api/* ──(run_worker_first)──────► Cloudflare Worker (worker/index.js)
+ └── /api/* & /sorotan/:id ──(run_worker_first)► Cloudflare Worker (worker/index.js)
+                                        (/sorotan/:id menyuntikkan OG share WhatsApp ke index.html)
                                         ├── env.SUPABASE_URL + env.SUPABASE_PUBLISHABLE_KEY (Secrets)
                                         ├── env.SUPABASE_SECRET_KEY (opsional, admin ops)
                                         ├── Cookie httpOnly bdp_at / bdp_rt (refresh otomatis)
@@ -48,19 +49,33 @@ Browser (React SPA)
   - **Room Chat** (`/room-chat`, `/room-chat/:id`): grid kartu room aktif (jumlah anggota/kapasitas &
     indikator gembok privat), buat room publik atau privat dengan **PIN 6 digit** (hash `pgcrypto`),
     histori chat tersimpan selama room aktif dan **dihapus permanen (CASCADE) saat room ditutup**.
-  - **Sorotan** (`/sorotan`): feed publik berisi maksimal **1 sorotan per user** (video MP4/WebM/YouTube,
-    gambar, atau utasan multi-bagian) dari admin & user berizin.
+  - **Sorotan** (`/sorotan`): feed publik tanpa tombol filter berisi maksimal **1 sorotan per user** —
+    admin & user berizin dapat memposting **video (MP4/WebM/YouTube) atau gambar beserta caption**,
+    maupun utasan multi-bagian. Setiap kartu memiliki tombol **Bagikan** yang menghasilkan URL
+    `/sorotan/:id` (Salin URL, kirim langsung ke WhatsApp, atau *native share* perangkat).
+- **Preview URL WhatsApp / Open Graph**:
+  - Seluruh halaman memuat meta `og:*` & `twitter:card` default (disinkronkan `scripts/sync-spa.mjs`)
+    dengan deskripsi **platform komunitas alumni Globin jurusan BDP (Bisnis Daring dan Pemasaran)** serta
+    gambar `assets/portal/og-preview.jpg` (1200×630, <100 KB; dibangun ulang via `scripts/generate-og-preview.py`).
+  - Untuk `/sorotan/:id`, `run_worker_first` meneruskan request GET ke Worker yang membaca sorotan
+    publik dari Supabase lalu menyuntikkan `og:title`, `og:description` (caption), `og:image` (gambar
+    sorotan / thumbnail YouTube / fallback `og-preview.jpg`), `og:video`, dan `article:*` ke HTML awal
+    (semua nilai di-escape anti-XSS), karena crawler WhatsApp tidak menjalankan JavaScript React.
+    Di browser, `/sorotan/:id` menampilkan fokus 1 sorotan dengan tombol **← Lihat Semua Sorotan**.
 - **Artikel** (`/artikel`): tampilan editorial profesional **tanpa card** dan **tanpa label/badge di
   atas thumbnail**. Kolom samping berisi **Daftar Isi / Navigasi Artikel** profesional. 4 artikel bawaan
   tetap tampil sebagai fallback offline dan digabung dengan artikel dari Supabase.
-- **Penyesuaian UI**: logo header & favicon memakai logo SMK Globin Bogor; header datar tanpa kartu di
-  `scrollY = 0` (ikon/teks otomatis terang di atas `/kata-kita` yang kini tanpa animasi background) lalu
-  berubah menjadi kartu putih transparan (*backdrop blur*) saat di-scroll; **sidemenu berada di luar
-  `<header>`** sehingga tidak terpotong *backdrop-filter* kartu header, dan pada layar **desktop (≥1024px)
-  sidemenu selalu terbuka berwarna putih** dengan header/konten/footer bergeser 18rem di kanannya;
-  urutan menu bawah: Artikel, Sorotan, Room Chat, More, About, About Dev; logout dari menu akun selalu
-  mengarahkan kembali ke Dashboard (`/`); `/challenge-success` memakai gambar roadmap jalan berliku
-  transparan tanpa kartu.
+- **Penyesuaian UI**: logo header & favicon memakai logo SMK Globin Bogor; judul teks **BDP 2023-2026**
+  berada di header sidemenu (menggantikan "Navigator"), sedangkan header atas menampilkan logo saja;
+  header atas datar tanpa kartu di `scrollY = 0` (ikon otomatis terang di atas `/kata-kita` yang tanpa
+  animasi background) lalu berubah menjadi kartu putih transparan (*backdrop blur*) saat di-scroll;
+  **sidemenu berada di luar `<header>`** dengan `top:0; bottom:0; height:auto` sehingga panel **selalu
+  tersambung penuh sampai tepi bawah layar** — jarak ekstra hanya diberikan di bawah menu terakhir
+  (`padding-bottom` pada `<ul>`); di **desktop (≥1024px) sidemenu selalu terbuka berwarna putih** dengan
+  header/konten/footer bergeser 18rem di kanannya; urutan menu bawah: Artikel, Sorotan, Room Chat, More,
+  About, About Dev; logout selalu kembali ke Dashboard (`/`); dua tombol lama di Hero Home diganti satu
+  tombol profesional **Jelajahi** menuju `/sorotan`; `/challenge-success` memakai gambar roadmap jalan
+  berliku transparan tanpa kartu.
 
 ---
 
@@ -185,11 +200,11 @@ node scripts/build.mjs
 
 # Pengujian DOM end-to-end (memerlukan jsdom@25)
 npm install --no-save jsdom@25
-node scripts/test-artikel.mjs     # 23 skenario DOM (artikel, auth modal, admin, live override)
-node scripts/test-routing.mjs     # 12 grup routing/SPA root & subfolder + idempotensi build
+node scripts/test-artikel.mjs     # 36 skenario DOM (artikel, auth, admin, komunitas, CTA Jelajahi, share Sorotan)
+node scripts/test-routing.mjs     # 12 grup (23 rute) SPA root & subfolder + OG + idempotensi build
 
 # Unit/integration test Worker API dengan mock Supabase REST/Auth (tanpa dependensi eksternal)
-node scripts/test-worker.mjs      # 10 skenario (PKCE, CSRF, pre-check Google provider, RLS/role, sanitizer, CRUD, upload)
+node scripts/test-worker.mjs      # 17 skenario (PKCE, CSRF, izin/role, komunitas, upload, OG /sorotan/:id anti-XSS)
 
 # Smoke test terhadap runtime Cloudflare Workers asli (workerd via wrangler dev + dry-run)
 node scripts/smoke-worker.mjs
@@ -208,10 +223,12 @@ browser meminta path tersebut ke server — dan server statis mencari file fisik
 > **Workers Static Assets memakai `not_found_handling: "none"` secara default**, sehingga path tanpa
 > file fisik langsung dibalas `404 Not Found` dari edge — `404.html` pun tidak pernah disajikan.
 > `wrangler.jsonc` kini menyetel `assets.not_found_handling = "single-page-application"` agar semua
-> rute non-file dilayani `index.html` dengan status **200 OK**, sedangkan `run_worker_first: ["/api/*"]`
-> memastikan hanya endpoint `/api/*` yang masuk ke `worker/index.js` (path lain langsung dilayani
-> dari Static Assets untuk performa maksimal). `.assetsignore` memastikan `.git/`, `src/`, `scripts/`,
-> `worker/`, `supabase/`, dan `.dev.vars*` tidak pernah terekspos publik.
+> rute non-file dilayani `index.html` dengan status **200 OK**, sedangkan
+> `run_worker_first: ["/api/*", "/sorotan/*"]` memastikan endpoint `/api/*` dan URL bagikan
+> `/sorotan/:id` masuk ke `worker/index.js` (`/sorotan/:id` disuntik meta OG lalu tetap mengembalikan
+> `index.html` SPA), sementara path lain langsung dilayani dari Static Assets untuk performa maksimal.
+> `.assetsignore` memastikan `.git/`, `src/`, `scripts/`, `shared/`, `worker/`, `supabase/`, dan
+> `.dev.vars*` tidak pernah terekspos publik.
 
 | Hosting | Mekanisme | Berkas |
 | --- | --- | --- |

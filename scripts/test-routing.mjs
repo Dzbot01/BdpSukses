@@ -12,7 +12,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -392,6 +392,7 @@ const ALL_ROUTES = [
   ['/kontribusi', 'Masuk untuk Melanjutkan'],
   ['/room-chat', 'Room Chat'],
   ['/sorotan', 'Sorotan'],
+  ['/sorotan/33333333-3333-4333-8333-333333333333', 'Sorotan'],
 ];
 
 const hosts = [];
@@ -425,7 +426,7 @@ try {
     }
     dom.window.close();
   }
-  pass(`Refresh langsung ke-22 rute (home, 13 halaman lama, /artikel, 4 artikel, /profil, /kontribusi, /room-chat, /sorotan) di hosting rewrite: semuanya tampil & aset 200`);
+  pass(`Refresh langsung ke-${ALL_ROUTES.length} rute (home, 13 halaman lama, /artikel, 4 artikel, /profil, /kontribusi, /room-chat, /sorotan & /sorotan/:id) di hosting rewrite: semuanya tampil & aset 200`);
 
   // Rute tak dikenal -> halaman 404 internal React Router + tombol kembali berfungsi.
   {
@@ -504,6 +505,10 @@ try {
     assert.equal(window.__BDP_BASENAME__, '/BdpSukses');
     const artikelLink = [...doc.querySelectorAll('nav a')].find((a) => a.textContent.trim() === 'Artikel');
     assert.equal(artikelLink?.getAttribute('href'), '/BdpSukses/artikel', '<Link> harus otomatis menyertakan basename');
+    assert.equal(doc.querySelector('nav a[href="/BdpSukses/sorotan"]')?.textContent.trim(), 'Sorotan', 'Link Sorotan ber-prefix subfolder');
+    assert.equal(doc.querySelector('nav a[href="/BdpSukses/room-chat"]')?.textContent.trim(), 'Room Chat', 'Link Room Chat ber-prefix subfolder');
+    const ctaSub = doc.querySelector('main a.bdp-home-explore-cta');
+    assert.equal(ctaSub?.getAttribute('href'), '/BdpSukses/sorotan', 'CTA Jelajahi di subfolder mengarah ke /BdpSukses/sorotan');
     dom.window.close();
     pass('Subfolder /BdpSukses/: <base> & BrowserRouter basename aktif, <Link> sidebar otomatis ber-prefix /BdpSukses');
   }
@@ -618,6 +623,7 @@ try {
     assert.equal(wrangler.assets?.not_found_handling, 'single-page-application');
     assert.equal(wrangler.assets?.binding, 'ASSETS');
     assert.ok(wrangler.assets?.run_worker_first?.includes('/api/*'), '/api/* harus diproses Worker');
+    assert.ok(wrangler.assets?.run_worker_first?.includes('/sorotan/*'), '/sorotan/* harus diproses Worker untuk OG share WhatsApp');
     assert.equal(wrangler.routes, undefined, 'routes tidak diset agar custom domain dashboard tetap dipertahankan');
     assert.equal(JSON.stringify(wrangler).includes('sb_publishable_'), false, 'Key Supabase tidak boleh ditulis di wrangler.jsonc');
 
@@ -641,6 +647,22 @@ try {
     assert.match(desktopBlock, /\.bdp-app-shell > main,\s*\.bdp-app-shell > footer\s*\{[^}]*margin-left:\s*18rem;/, 'Konten & footer desktop bergeser 18rem di samping sidemenu');
     assert.match(desktopBlock, /\.bdp-site-header\.bdp-header-top\s*\{[^}]*width:\s*calc\(100% - 18rem\);[^}]*margin-left:\s*18rem;/, 'Header datar desktop sejajar di kanan sidemenu');
     assert.match(desktopBlock, /\.bdp-site-header\.bdp-header-scrolled\s*\{[^}]*width:\s*calc\(100% - 20\.5rem\);[^}]*margin-left:\s*max\(calc\(18rem \+ 1\.25rem\)/, 'Header kartu desktop sejajar di kanan sidemenu');
+    const sidemenuBase = portalCss.match(/\.bdp-sidemenu\s*\{[^}]*\}/)?.[0] || '';
+    assert.match(sidemenuBase, /top:\s*0 !important;/, 'Panel sidemenu rapat ke tepi atas');
+    assert.match(sidemenuBase, /bottom:\s*0 !important;/, 'Panel sidemenu tersambung ke tepi bawah layar');
+    assert.match(sidemenuBase, /height:\s*auto !important;/, 'Tinggi sidemenu mengikuti top-bottom (tanpa celah dvh)');
+    assert.doesNotMatch(sidemenuBase, /100dvh|100vh|margin-bottom/, 'Panel sidemenu tidak dipisahkan dari bawah layar');
+    assert.match(portalCss, /\.bdp-sidemenu-nav > ul\s*\{\s*padding-bottom:\s*clamp\(/, 'Jarak ekstra diberikan di bawah menu terakhir (<ul>), bukan memisahkan panel');
+
+    const html200 = readFileSync(join(ROOT, '200.html'), 'utf8');
+    for (const [label, docHtml] of [['index.html', indexHtml], ['200.html', html200]]) {
+      assert.equal((docHtml.match(/<!-- bdp-og:start -->/g) || []).length, 1, `${label} punya 1 blok OG`);
+      assert.ok(docHtml.includes('Platform komunitas alumni Globin jurusan BDP (Bisnis Daring dan Pemasaran)'), `${label} deskripsi OG alumni BDP`);
+      assert.ok(docHtml.includes('property="og:image" content="https://bdpsukses.my.id/assets/portal/og-preview.jpg"'), `${label} og:image absolut`);
+      assert.ok(docHtml.includes('name="twitter:card" content="summary_large_image"'), `${label} twitter card`);
+    }
+    const ogStat = statSync(join(ROOT, 'assets', 'portal', 'og-preview.jpg'));
+    assert.ok(ogStat.size > 10_000 && ogStat.size < 300_000, 'og-preview.jpg berukuran ramah crawler WhatsApp (<300 KB)');
 
     const htaccess = readFileSync(join(ROOT, '.htaccess'), 'utf8');
     assert.match(htaccess, /RewriteCond %\{REQUEST_FILENAME\} !-f/);

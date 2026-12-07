@@ -61,6 +61,8 @@ const COMMUNITY_ROUTE_ITEMS =
   ',A.jsx(mi,{path:"/room-chat",element:A.jsx(__BDP_ARTIKEL__.RoomChatPage,{})})' +
   ',A.jsx(mi,{path:"/room-chat/:id",element:A.jsx(__BDP_ARTIKEL__.RoomChatPage,{})})' +
   ',A.jsx(mi,{path:"/sorotan",element:A.jsx(__BDP_ARTIKEL__.SorotanPage,{})})';
+const SOROTAN_LIST_ROUTE = ',A.jsx(mi,{path:"/sorotan",element:A.jsx(__BDP_ARTIKEL__.SorotanPage,{})})';
+const SOROTAN_DETAIL_ROUTE = ',A.jsx(mi,{path:"/sorotan/:id",element:A.jsx(__BDP_ARTIKEL__.SorotanPage,{})})';
 
 const ADMIN_ROUTE_ITEMS =
   ',A.jsx(mi,{path:"/admin",element:A.jsx(__BDP_ARTIKEL__.PengaturanPage,{})})' +
@@ -285,6 +287,14 @@ function main() {
       'Community routes',
     );
   }
+  if (!bundle.includes('path:"/sorotan/:id"')) {
+    bundle = replaceOnce(
+      bundle,
+      SOROTAN_LIST_ROUTE,
+      `${SOROTAN_LIST_ROUTE}${SOROTAN_DETAIL_ROUTE}`,
+      'Sorotan share detail route',
+    );
+  }
 
   // 3c. Bungkus BrowserRouter dengan PortalProvider (sesi auth + konfigurasi situs) & teruskan basename.
   if (!bundle.includes('window.__BDP_BASENAME__')) {
@@ -352,6 +362,15 @@ function main() {
     const cardStart = bundle.indexOf(cardAnchor, dkStart === -1 ? 0 : dkStart);
     if (cardStart === -1) throw new Error('[build-artikel] Kartu Challenge Success tidak ditemukan.');
     bundle = replaceJsxCall(bundle, cardStart, 'A.jsx(__BDP_ARTIKEL__.ChallengeRoadmap,{})', 'Challenge Success roadmap');
+  }
+
+  // 3h. Home Hero (uL): hapus 2 tombol lama (Uiverse cL & "Lihat Galeri") -> 1 CTA profesional "Jelajahi" ke /sorotan.
+  if (!bundle.includes('__BDP_ARTIKEL__.HomeExploreCta')) {
+    const HOME_CTA_ORIGINAL =
+      'A.jsxs("div",{className:"flex flex-wrap justify-center gap-6 mb-8",children:[A.jsx(cL,{}),A.jsx(Oo,{to:"/memo",className:"cartoon-button bg-white text-black text-xl inline-block text-center h-[54px] flex items-center justify-center",children:"Lihat Galeri"})]})';
+    const HOME_CTA_PATCHED =
+      'A.jsx("div",{className:"bdp-home-cta-wrap flex justify-center mb-8",children:A.jsx(__BDP_ARTIKEL__.HomeExploreCta,{})})';
+    bundle = replaceOnce(bundle, HOME_CTA_ORIGINAL, HOME_CTA_PATCHED, 'Home Hero single CTA Jelajahi');
   }
 
   // 4. Penanda menu aktif + tombol Masuk di header + menu Admin Panel pada sidebar (segmen uR).
@@ -433,6 +452,21 @@ function main() {
       'n&&A.jsx("div",{className:"fixed inset-0 bg-black/20 z-[55]",onClick:()=>a(!1)})]})})}',
       'n&&A.jsx("div",{className:"bdp-sidemenu-backdrop fixed inset-0 bg-black/20 z-[55]",onClick:()=>a(!1)})]})}',
       'Header Fragment close & backdrop',
+    );
+  }
+  // Pindahkan judul teks header ("BDP 2023-2026") ke header sidemenu menggantikan "Navigator".
+  if (!navSegment.includes('bdp-sidemenu-brand')) {
+    navSegment = replaceOnce(
+      navSegment,
+      'A.jsxs(Oo,{to:"/",className:"flex items-center gap-3 group",children:[A.jsx("img",{src:"https://cdn.phototourl.com/free/2026-04-23-7c5b3087-d424-412c-83d9-43f7388cabf9.jpg",alt:"BDP Logo",className:"w-10 h-10 md:w-12 md:h-12 object-contain"}),A.jsx("h1",{className:"pixel-font text-xs sm:text-lg text-black tracking-tighter",children:"BDP 2023-2026"})]})',
+      'A.jsx(Oo,{to:"/","aria-label":"BDP 2023-2026 — Beranda",className:"bdp-header-logo-link flex items-center gap-3 group",children:A.jsx("img",{src:"https://cdn.phototourl.com/free/2026-04-23-7c5b3087-d424-412c-83d9-43f7388cabf9.jpg",alt:"BDP Logo",className:"w-10 h-10 md:w-12 md:h-12 object-contain"})})',
+      'Header brand logo only',
+    );
+    navSegment = replaceOnce(
+      navSegment,
+      'A.jsx("h2",{className:`bdp-sidemenu-title font-black text-lg ${r?"text-white":"text-black"}`,children:"Navigator"})',
+      'A.jsxs(Oo,{to:"/",className:"bdp-sidemenu-brand flex items-center gap-2 min-w-0",onClick:()=>a(!1),children:[A.jsx("img",{src:"https://cdn.phototourl.com/free/2026-04-23-7c5b3087-d424-412c-83d9-43f7388cabf9.jpg",alt:"",className:"bdp-sidemenu-brand-logo w-7 h-7 object-contain shrink-0"}),A.jsx("h2",{className:`bdp-sidemenu-title pixel-font text-black tracking-tighter ${r?"text-white":"text-black"}`,children:"BDP 2023-2026"})]})',
+      'Sidemenu brand title replacing Navigator',
     );
   }
   if (navSegment.includes('className:"p-4 overflow-y-auto h-[calc(100%-80px)] no-scrollbar"')) {

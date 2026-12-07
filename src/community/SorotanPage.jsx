@@ -1,7 +1,8 @@
-import { useState, useEffect, useCallback, useMemo } from '../reactHooks.js';
+import { useState, useEffect, useCallback, useRef } from '../reactHooks.js';
 import { usePortal } from '../store.jsx';
 import { api } from '../api.js';
-import { Link } from '../router.js';
+import { Link, useLocation } from '../router.js';
+import { withBase } from '../mediaInterceptor.js';
 import { CommunityShell, Modal, Notice, Avatar, MediaUploadInput, formatDateTimeIndo } from './ui.jsx';
 
 const KIND_META = {
@@ -72,7 +73,104 @@ function getThreadParagraphs(item) {
   return String(item.body || '').split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
 }
 
-function SorotanCard({ item, currentUserId, isAdmin, canEditOwn, onEdit, onDelete, onPreviewImage }) {
+export function getSorotanShareUrl(item) {
+  const id = item?.userId || item?.id || '';
+  const path = withBase(`/sorotan/${encodeURIComponent(id)}`);
+  if (typeof window === 'undefined' || !window.location?.origin) return path;
+  return `${window.location.origin}${path}`;
+}
+
+function getSorotanShareText(item) {
+  const author = item?.author?.name || 'Anggota BDP';
+  const kind = KIND_META[item?.kind]?.label || 'Sorotan';
+  if (item?.title) return `${item.title} — Sorotan ${author} | BDP Sukses`;
+  return `Sorotan ${kind} oleh ${author} di komunitas alumni BDP SMK Globin`;
+}
+
+function ShareSorotanModal({ item, onClose }) {
+  const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState('');
+  const inputRef = useRef(null);
+  const shareUrl = getSorotanShareUrl(item);
+  const shareText = getSorotanShareText(item);
+  const waUrl = `https://wa.me/?text=${encodeURIComponent(`${shareText}\n${shareUrl}`)}`;
+  const canNativeShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+
+  const copyUrl = async () => {
+    setCopyError('');
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareUrl);
+      } else {
+        inputRef.current?.focus?.();
+        inputRef.current?.select?.();
+        const ok = typeof document !== 'undefined' && document.execCommand?.('copy');
+        if (!ok) throw new Error('Salin otomatis tidak didukung');
+      }
+      setCopied(true);
+    } catch {
+      inputRef.current?.focus?.();
+      inputRef.current?.select?.();
+      setCopyError('Salin manual URL di kolom yang sudah dipilih, atau kirim langsung lewat tombol WhatsApp.');
+    }
+  };
+
+  const nativeShare = async () => {
+    try {
+      await navigator.share({ title: shareText, text: shareText, url: shareUrl });
+    } catch { /* dibatalkan pengguna */ }
+  };
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title="Bagikan Sorotan"
+      subtitle="Kirim URL ini ke WhatsApp — pratinjau judul, caption, dan gambar sorotan otomatis tampil."
+    >
+      <div className="bdp-sorotan-share-summary">
+        <Avatar src={item.author?.avatar} name={item.author?.name} size={40} />
+        <div>
+          <strong>{item.title || `${KIND_META[item.kind]?.label || 'Sorotan'} oleh ${item.author?.name || 'Anggota BDP'}`}</strong>
+          <span>{item.author?.name || 'Anggota BDP'} • Komunitas Alumni BDP SMK Globin</span>
+        </div>
+      </div>
+      <div className="bdp-com-field" style={{ marginTop: '1rem' }}>
+        <label className="bdp-com-label" htmlFor="sorotan-share-url">URL Bagikan</label>
+        <div className="bdp-sorotan-share-row">
+          <input
+            ref={inputRef}
+            id="sorotan-share-url"
+            type="text"
+            readOnly
+            value={shareUrl}
+            onFocus={(e) => e.target.select()}
+            aria-label="URL bagikan sorotan"
+          />
+          <button type="button" className="bdp-btn-primary" onClick={copyUrl}>
+            {copied ? '✓ Tersalin' : 'Salin URL'}
+          </button>
+        </div>
+      </div>
+      {copied ? <p className="bdp-sorotan-share-feedback" role="status">URL sorotan berhasil disalin. Tempelkan di chat WhatsApp untuk melihat pratinjaunya.</p> : null}
+      {copyError ? <p className="bdp-field-hint" role="alert">{copyError}</p> : null}
+      <div className="bdp-com-form-actions" style={{ marginTop: '1.1rem' }}>
+        <a href={waUrl} target="_blank" rel="noopener noreferrer" className="bdp-btn-primary bdp-sorotan-wa-btn">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12.04 2a9.9 9.9 0 0 0-8.5 14.96L2 22l5.17-1.5A9.94 9.94 0 1 0 12.04 2Zm0 18.06a8.1 8.1 0 0 1-4.13-1.13l-.3-.18-3.07.89.9-2.99-.2-.31a8.13 8.13 0 1 1 6.8 3.72Zm4.45-6.08c-.24-.12-1.44-.71-1.66-.79-.22-.08-.38-.12-.54.12-.16.24-.62.79-.76.95-.14.16-.28.18-.52.06-.24-.12-1.03-.38-1.96-1.21-.72-.65-1.21-1.44-1.35-1.68-.14-.24-.02-.37.1-.49.11-.11.24-.28.36-.42.12-.14.16-.24.24-.4.08-.16.04-.3-.02-.42-.06-.12-.54-1.3-.74-1.78-.2-.47-.39-.4-.54-.41h-.46c-.16 0-.42.06-.64.3-.22.24-.84.82-.84 2s.86 2.32.98 2.48c.12.16 1.7 2.59 4.11 3.63.57.25 1.02.4 1.37.51.58.18 1.1.16 1.52.1.46-.07 1.44-.59 1.64-1.16.2-.57.2-1.05.14-1.16-.06-.1-.22-.16-.46-.28Z" />
+          </svg>
+          Bagikan ke WhatsApp
+        </a>
+        {canNativeShare ? (
+          <button type="button" className="bdp-btn-secondary" onClick={nativeShare}>Bagikan via Perangkat…</button>
+        ) : null}
+        <button type="button" className="bdp-btn-secondary" onClick={onClose}>Tutup</button>
+      </div>
+    </Modal>
+  );
+}
+
+function SorotanCard({ item, currentUserId, isAdmin, canEditOwn, onEdit, onDelete, onPreviewImage, onShare }) {
   const [expanded, setExpanded] = useState(false);
   const meta = KIND_META[item.kind] || KIND_META.thread;
   const paragraphs = item.kind === 'thread' ? getThreadParagraphs(item) : [];
@@ -81,7 +179,7 @@ function SorotanCard({ item, currentUserId, isAdmin, canEditOwn, onEdit, onDelet
   const canModify = Boolean(currentUserId && (item.userId === currentUserId ? canEditOwn : isAdmin));
 
   return (
-    <article className={`bdp-sorotan-card is-${item.kind}`} data-kind={item.kind}>
+    <article id={`sorotan-${item.userId}`} className={`bdp-sorotan-card is-${item.kind}`} data-kind={item.kind} data-sorotan-id={item.userId}>
       <header className="bdp-sorotan-card-head">
         <Link to={`/profil/${item.userId}`} className="bdp-sorotan-author">
           <Avatar src={item.author?.avatar} name={item.author?.name} size={44} />
@@ -141,6 +239,16 @@ function SorotanCard({ item, currentUserId, isAdmin, canEditOwn, onEdit, onDelet
 
       <footer className="bdp-sorotan-card-foot">
         <time dateTime={item.updatedAt}>Diperbarui {formatDateTimeIndo(item.updatedAt)}</time>
+        <div className="bdp-sorotan-foot-actions">
+          <Link to={`/sorotan/${item.userId}`} className="bdp-sorotan-permalink" title="Buka tautan sorotan">Tautan</Link>
+          <button type="button" className="bdp-sorotan-share-btn" onClick={() => onShare(item)} aria-label={`Bagikan sorotan ${item.title || item.author?.name || ''}`}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" />
+              <path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" />
+            </svg>
+            <span>Bagikan</span>
+          </button>
+        </div>
       </footer>
     </article>
   );
@@ -319,13 +427,15 @@ function SorotanEditorModal({ editingItem, canUpload, onClose, onSaved }) {
 
 export function SorotanPage() {
   const { user, isAdmin, canWrite, canEdit, canUpload, openLogin } = usePortal();
+  const { pathname } = useLocation();
+  const focusId = (pathname.match(/^\/sorotan\/([0-9a-fA-F-]{36})\/?$/)?.[1] || '').toLowerCase();
   const [items, setItems] = useState([]);
   const [mine, setMine] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [filter, setFilter] = useState('all');
   const [editorItem, setEditorItem] = useState(undefined); // undefined = tertutup, null = buat baru
   const [previewImage, setPreviewImage] = useState(null);
+  const [shareItem, setShareItem] = useState(null);
   const [notice, setNotice] = useState(null);
 
   const load = useCallback(async () => {
@@ -343,7 +453,8 @@ export function SorotanPage() {
 
   useEffect(() => { load(); }, [load, user?.id]);
 
-  const filtered = useMemo(() => (filter === 'all' ? items : items.filter((i) => i.kind === filter)), [items, filter]);
+  const focusedItem = focusId ? items.find((i) => String(i.userId || i.id).toLowerCase() === focusId) : null;
+  const visibleItems = focusId ? (focusedItem ? [focusedItem] : []) : items;
   const canCreateNew = Boolean(user && (isAdmin || canWrite) && !mine);
   const canEditOwn = Boolean(isAdmin || canWrite || canEdit);
 
@@ -372,7 +483,7 @@ export function SorotanPage() {
     <CommunityShell
       title="Sorotan"
       eyebrow="Cerita & Momen Pilihan Komunitas"
-      subtitle="Satu sorotan terbaik dari setiap anggota berizin — video, foto momen, atau utasan pengalaman selama & setelah BDP."
+      subtitle="Video dan gambar beserta caption serta cerita pilihan dari admin & anggota alumni BDP berizin."
       wide
       actions={
         user && (canCreateNew || (mine && canEditOwn)) ? (
@@ -391,21 +502,27 @@ export function SorotanPage() {
         </div>
       ) : null}
 
-      <div className="bdp-com-toolbar">
-        <div className="bdp-com-chip-group" role="group" aria-label="Filter jenis sorotan">
-          {[['all', `Semua (${items.length})`], ['video', '🎬 Video'], ['image', '🖼️ Gambar'], ['thread', '🧵 Utasan']].map(([val, lbl]) => (
-            <button key={val} type="button" className={filter === val ? 'is-active' : ''} onClick={() => setFilter(val)}>{lbl}</button>
-          ))}
+      {focusId ? (
+        <div className="bdp-sorotan-shared-bar">
+          <span>Sorotan yang dibagikan</span>
+          <Link to="/sorotan" className="bdp-btn-secondary">← Lihat Semua Sorotan</Link>
         </div>
-      </div>
+      ) : null}
 
       {loading ? (
         <p className="bdp-muted">Memuat sorotan komunitas…</p>
       ) : error ? (
         <div className="bdp-admin-banner is-error" role="alert">{error}</div>
-      ) : filtered.length ? (
-        <div className="bdp-sorotan-grid">
-          {filtered.map((item) => (
+      ) : focusId && !focusedItem ? (
+        <div className="bdp-com-empty">
+          <span style={{ fontSize: '2.5rem' }} aria-hidden="true">🔗</span>
+          <h2>Sorotan tidak ditemukan</h2>
+          <p>Sorotan ini mungkin sudah dihapus oleh pemiliknya. Jelajahi sorotan lain dari komunitas alumni BDP.</p>
+          <Link to="/sorotan" className="bdp-btn-primary">Lihat Semua Sorotan</Link>
+        </div>
+      ) : visibleItems.length ? (
+        <div className={`bdp-sorotan-grid${focusId ? ' is-single-focus' : ''}`}>
+          {visibleItems.map((item) => (
             <SorotanCard
               key={item.userId}
               item={item}
@@ -415,14 +532,15 @@ export function SorotanPage() {
               onEdit={(it) => setEditorItem(it)}
               onDelete={handleDelete}
               onPreviewImage={setPreviewImage}
+              onShare={setShareItem}
             />
           ))}
         </div>
       ) : (
         <div className="bdp-com-empty">
           <span style={{ fontSize: '2.5rem' }} aria-hidden="true">✨</span>
-          <h2>{items.length ? 'Belum ada sorotan pada kategori ini' : 'Belum ada Sorotan yang dibagikan'}</h2>
-          <p>{items.length ? 'Coba pilih kategori lain di atas.' : 'Sorotan video, gambar, dan utasan dari admin & anggota berizin akan tampil di sini.'}</p>
+          <h2>Belum ada Sorotan yang dibagikan</h2>
+          <p>Sorotan video, gambar beserta caption, dan utasan dari admin & anggota berizin akan tampil di sini.</p>
           {canCreateNew ? <button type="button" className="bdp-btn-primary" onClick={openCreate}>Buat Sorotan Pertama</button> : null}
         </div>
       )}
@@ -439,6 +557,8 @@ export function SorotanPage() {
           }}
         />
       ) : null}
+
+      {shareItem ? <ShareSorotanModal item={shareItem} onClose={() => setShareItem(null)} /> : null}
 
       <Modal open={Boolean(previewImage)} onClose={() => setPreviewImage(null)} title={previewImage?.title || `Gambar oleh ${previewImage?.author?.name || 'Anggota'}`} wide>
         {previewImage ? <img src={previewImage.mediaUrl} alt={previewImage.title || 'Pratinjau gambar sorotan'} className="bdp-contrib-banner-full" /> : null}

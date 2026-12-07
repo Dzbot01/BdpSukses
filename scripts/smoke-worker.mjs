@@ -89,6 +89,25 @@ try {
   }
   console.log(`✓ ${deepLinks.length} deep-link refresh merespons HTTP 200 index.html di runtime workerd asli`);
 
+  // Open Graph / WhatsApp preview: default di / & per-sorotan /sorotan/:id diproses Worker (run_worker_first).
+  {
+    const homeHtml = await (await fetch(`${BASE}/`, { headers: { 'Sec-Fetch-Mode': 'navigate' } })).text();
+    assert.ok(homeHtml.includes('Platform komunitas alumni Globin jurusan BDP (Bisnis Daring dan Pemasaran)'), 'OG default komunitas alumni di /');
+    assert.ok(homeHtml.includes('https://bdpsukses.my.id/assets/portal/og-preview.jpg'), 'og:image default absolut di /');
+
+    const shareRes = await fetch(`${BASE}/sorotan/99999999-0000-4000-8000-000000000009`, {
+      headers: { 'Sec-Fetch-Mode': 'navigate', 'User-Agent': 'WhatsApp/2.24' },
+    });
+    const shareHtml = await shareRes.text();
+    assert.equal(shareRes.status, 200, 'URL bagikan /sorotan/:id harus 200');
+    assert.match(shareRes.headers.get('cache-control') || '', /s-maxage=300/, '/sorotan/:id diproses Worker (run_worker_first)');
+    assert.equal((shareHtml.match(/<!-- bdp-og:start -->/g) || []).length, 1, 'blok OG tunggal pada /sorotan/:id');
+    assert.ok(shareHtml.includes('Platform komunitas alumni Globin jurusan BDP (Bisnis Daring dan Pemasaran)'), 'fallback OG sorotan memakai deskripsi komunitas');
+    assert.ok(shareHtml.includes(`${BASE}/assets/portal/og-preview.jpg`), 'fallback og:image sesuai origin');
+    assert.ok(shareHtml.includes('spa-bootstrap:start'), 'HTML SPA tetap utuh pada /sorotan/:id');
+  }
+  console.log('✓ Preview WhatsApp/OG: / memuat meta komunitas alumni & /sorotan/:id disuntik OG oleh Worker di workerd');
+
   const assets = [
     ['/assets/index-B_CSv1h9.js', /javascript/],
     ['/assets/artikel.css', /text\/css/],
@@ -97,6 +116,7 @@ try {
     ['/assets/portal/logo-smk-globin.png', /image\/png/],
     ['/assets/portal/challenge-roadmap.webp', /image\/webp/],
     ['/assets/portal/qris-kontribusi.png', /image\/png/],
+    ['/assets/portal/og-preview.jpg', /image\/jpeg/],
     ['/favicon.png', /image\/png/],
   ];
   for (const [path, mime] of assets) {

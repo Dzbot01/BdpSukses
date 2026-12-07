@@ -18,6 +18,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { getDefaultOgMeta, renderOgMetaBlock } from '../worker/index.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const START = '<!-- spa-bootstrap:start -->';
@@ -79,6 +80,18 @@ export function syncSpaFiles() {
         '    <link rel="stylesheet" href="./assets/artikel.css">\n    <link rel="stylesheet" href="./assets/portal.css">\n  </head>',
       );
     }
+  }
+
+  // 2c. Meta Open Graph / Twitter Card untuk preview tautan WhatsApp (komunitas alumni BDP Globin).
+  // Worker menimpa blok <!-- bdp-og:start/end --> ini untuk tautan bagikan /sorotan/:id.
+  const ogBlock = `    ${renderOgMetaBlock(getDefaultOgMeta())}`;
+  const ogPattern = /[ \t]*<!-- bdp-og:start -->[\s\S]*?<!-- bdp-og:end -->/;
+  if (ogPattern.test(html)) {
+    html = html.replace(ogPattern, () => ogBlock);
+  } else if (/<title>[\s\S]*?<\/title>/i.test(html)) {
+    html = html.replace(/([ \t]*<title>[\s\S]*?<\/title>)/i, (_, titleTag) => `${titleTag}\n${ogBlock}`);
+  } else {
+    html = html.replace(/<\/head>/i, `${ogBlock}\n  </head>`);
   }
 
   // 3. Sisipkan / perbarui blok bootstrap SPA tepat setelah meta viewport.

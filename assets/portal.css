@@ -980,21 +980,89 @@
 /* Sidemenu berada di luar <header> (sibling) sehingga position:fixed selalu mengacu ke viewport,
    tidak ikut terpotong/terpisah oleh backdrop-filter kartu header saat halaman di-scroll. */
 .bdp-sidemenu {
+  top: 0 !important;
+  bottom: 0 !important;
+  height: auto !important;
+  max-height: none !important;
+  margin: 0 !important;
+  border-radius: 0 !important;
   display: flex;
   flex-direction: column;
-  height: 100vh;
-  height: 100dvh;
   overscroll-behavior: contain;
 }
-.bdp-sidemenu-head { flex: 0 0 auto; }
+.bdp-sidemenu-head {
+  flex: 0 0 auto;
+  padding: 0.9rem 1rem !important;
+  gap: 0.5rem;
+}
+.bdp-sidemenu-brand { text-decoration: none !important; }
+.bdp-sidemenu-brand-logo { border-radius: 8px; }
+.bdp-sidemenu-title {
+  margin: 0 !important;
+  font-size: 0.625rem !important;
+  line-height: 1.55;
+  white-space: nowrap;
+}
+.bdp-sidemenu.is-dark .bdp-sidemenu-title { color: #fff !important; }
 .bdp-sidemenu-nav {
   flex: 1 1 auto;
   height: auto !important;
   min-height: 0;
-  padding-bottom: 3.5rem !important;
+  padding-bottom: 0.75rem !important;
   scrollbar-width: thin;
 }
-.bdp-sidemenu-nav > ul { padding-bottom: 1rem; }
+/* Jarak ekstra hanya di bawah MENU TERAKHIR — panel sidemenu tetap tersambung penuh ke tepi bawah layar. */
+.bdp-sidemenu-nav > ul { padding-bottom: clamp(2.5rem, 9vh, 5rem); }
+.bdp-sidemenu-nav > ul > li:last-child { margin-bottom: 0.25rem; }
+
+/* ==========================================================================
+   HOME HERO — CTA TUNGGAL PROFESIONAL "JELAJAHI"
+   ========================================================================== */
+.bdp-home-cta-wrap { margin-top: 0.25rem; }
+.bdp-home-explore-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-height: 54px;
+  padding: 0.45rem 1.2rem 0.45rem 0.5rem;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #4338ca 0%, #5b21b6 55%, #6d28d9 100%);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #ffffff !important;
+  font-family: "Quicksand", ui-sans-serif, system-ui, sans-serif;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1;
+  text-decoration: none !important;
+  -webkit-user-select: none;
+  user-select: none;
+  box-shadow: 0 14px 30px -12px rgba(79, 70, 229, 0.55), 0 2px 6px rgba(15, 23, 42, 0.08);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+}
+.bdp-home-explore-cta:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.05);
+  box-shadow: 0 20px 36px -14px rgba(79, 70, 229, 0.62), 0 4px 10px rgba(15, 23, 42, 0.1);
+}
+.bdp-home-explore-cta:active { transform: translateY(0); }
+.bdp-home-explore-cta:focus-visible { outline: 3px solid #a78bfa; outline-offset: 3px; }
+.bdp-home-explore-cta-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+}
+.bdp-home-explore-cta-label { padding-right: 0.15rem; }
+.bdp-home-explore-cta-arrow {
+  display: inline-flex;
+  transition: transform 0.2s ease;
+}
+.bdp-home-explore-cta:hover .bdp-home-explore-cta-arrow { transform: translateX(3px); }
 .bdp-sidemenu .bdp-nav-link-active {
   background: #ede9fe !important;
   color: #5b21b6 !important;
@@ -1679,7 +1747,63 @@
 .bdp-sorotan-external-video div { flex: 1; min-width: 0; }
 .bdp-sorotan-external-video small { display: block; color: #71717a; font-size: 0.78rem; overflow-wrap: anywhere; }
 .bdp-sorotan-caption { margin: 0.85rem 0 0; color: #27272a; font-size: 0.9375rem; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
-.bdp-sorotan-card-foot { margin-top: 1rem; padding-top: 0.65rem; border-top: 1px solid #f4f4f5; font-size: 0.75rem; color: #a1a1aa; }
+.bdp-sorotan-card-foot {
+  margin-top: 1rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid #f4f4f5;
+  font-size: 0.75rem;
+  color: #a1a1aa;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+.bdp-sorotan-foot-actions { display: inline-flex; align-items: center; gap: 0.5rem; margin-left: auto; }
+.bdp-sorotan-permalink {
+  font-size: 0.78rem; font-weight: 700; color: #71717a; text-decoration: none !important;
+  padding: 0.35rem 0.55rem; border-radius: 8px;
+}
+.bdp-sorotan-permalink:hover { background: #f4f4f5; color: #3f3f46; }
+.bdp-sorotan-share-btn {
+  display: inline-flex; align-items: center; gap: 0.4rem;
+  padding: 0.4rem 0.75rem; border-radius: 999px;
+  border: 1px solid #ddd6fe; background: #f5f3ff; color: #5b21b6;
+  font-size: 0.8125rem; font-weight: 800; cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+.bdp-sorotan-share-btn:hover { background: #ede9fe; border-color: #c4b5fd; transform: translateY(-1px); }
+.bdp-sorotan-share-btn:focus-visible { outline: 2px solid #7c3aed; outline-offset: 2px; }
+
+.bdp-sorotan-shared-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap;
+  margin-bottom: 1.1rem; padding: 0.7rem 0.9rem;
+  border: 1px solid #ddd6fe; border-radius: 12px; background: #f5f3ff;
+  font-size: 0.9rem; font-weight: 700; color: #4c1d95;
+}
+.bdp-sorotan-grid.is-single-focus { columns: 1; max-width: 760px; margin: 0 auto; }
+.bdp-sorotan-grid.is-single-focus .bdp-sorotan-card {
+  box-shadow: 0 16px 38px -18px rgba(76, 29, 149, 0.28);
+  border-color: #ddd6fe;
+}
+.bdp-sorotan-share-summary {
+  display: flex; align-items: center; gap: 0.75rem;
+  padding: 0.8rem 0.9rem; border-radius: 12px; background: #fafafa; border: 1px solid #e4e4e7;
+}
+.bdp-sorotan-share-summary strong { display: block; font-size: 0.95rem; color: #18181b; }
+.bdp-sorotan-share-summary span { display: block; font-size: 0.8rem; color: #71717a; margin-top: 0.15rem; }
+.bdp-sorotan-share-row { display: flex; gap: 0.5rem; }
+.bdp-sorotan-share-row input { flex: 1; min-width: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85rem; background: #fafafa; }
+.bdp-sorotan-share-row .bdp-btn-primary { flex-shrink: 0; white-space: nowrap; }
+.bdp-sorotan-share-feedback { margin: 0.6rem 0 0; font-size: 0.85rem; font-weight: 700; color: #15803d; }
+.bdp-sorotan-wa-btn {
+  display: inline-flex; align-items: center; gap: 0.5rem; text-decoration: none !important;
+  background: #16a34a !important; border-color: #15803d !important; color: #fff !important;
+}
+.bdp-sorotan-wa-btn:hover { background: #15803d !important; }
+@media (max-width: 520px) {
+  .bdp-sorotan-share-row { flex-direction: column; }
+}
 
 .bdp-thread-body { margin-top: 0.85rem; }
 .bdp-sorotan-image-btn.is-thread-cover img { max-height: 260px; }
@@ -1737,6 +1861,7 @@
   .bdp-dev-note { flex-direction: column; gap: 0.75rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .bdp-site-header, .bdp-room-card, .bdp-contrib-banner-btn img, .bdp-sorotan-yt-poster img { transition: none !important; }
+  .bdp-site-header, .bdp-room-card, .bdp-contrib-banner-btn img, .bdp-sorotan-yt-poster img,
+  .bdp-home-explore-cta, .bdp-home-explore-cta-arrow, .bdp-sorotan-share-btn { transition: none !important; }
   .bdp-room-card:hover, .bdp-contrib-banner-btn:hover img, .bdp-sorotan-yt-poster:hover img { transform: none !important; }
 }
