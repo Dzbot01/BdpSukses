@@ -388,6 +388,10 @@ const ALL_ROUTES = [
   ['/artikel/apa-itu-pkl-dan-alur-pelaksanaannya', 'Apa Itu PKL?'],
   ['/artikel/pelayanan-prima-kunci-sukses-ritel-dan-pkl', 'Pelayanan Prima'],
   ['/artikel/mengenal-ujikom-smk-bisnis-daring-pemasaran', 'Uji Kompetensi Keahlian'],
+  ['/profil', 'Masuk untuk Melanjutkan'],
+  ['/kontribusi', 'Masuk untuk Melanjutkan'],
+  ['/room-chat', 'Room Chat'],
+  ['/sorotan', 'Sorotan'],
 ];
 
 const hosts = [];
@@ -408,9 +412,20 @@ try {
     assert.equal(doc.querySelector('base')?.getAttribute('href'), '/');
     assert.equal(dom.window.__BDP_BASENAME__, '/');
     assert.equal(doc.querySelector('.bdp-notfound'), null, `${route} tidak boleh tampil 404`);
+    if (route === '/kata-kita') {
+      assert.equal(doc.querySelectorAll('main canvas').length, 0, 'Kata Kita tidak boleh lagi merender kanvas animasi background');
+      assert.ok(doc.querySelector('header')?.className.includes('is-on-dark'), 'Header di atas /kata-kita memakai mode teks terang');
+    }
+    if (route === '/challenge-success') {
+      const roadmap = doc.querySelector('main img.bdp-roadmap-image');
+      assert.ok(roadmap, 'Challenge Success menampilkan gambar roadmap');
+      assert.equal(roadmap.getAttribute('src'), '/assets/portal/challenge-roadmap.webp');
+      assert.ok(existsSync(join(ROOT, 'assets/portal/challenge-roadmap.webp')), 'File roadmap lokal harus ada');
+      assert.equal(doc.querySelectorAll('main .min-w-\\[800px\\]').length, 0, 'Container min-w-[800px] lama harus hilang');
+    }
     dom.window.close();
   }
-  pass(`Refresh langsung ke-18 rute (home, 13 halaman lama, /artikel, 4 artikel) di hosting rewrite: semuanya tampil & aset 200`);
+  pass(`Refresh langsung ke-22 rute (home, 13 halaman lama, /artikel, 4 artikel, /profil, /kontribusi, /room-chat, /sorotan) di hosting rewrite: semuanya tampil & aset 200`);
 
   // Rute tak dikenal -> halaman 404 internal React Router + tombol kembali berfungsi.
   {
@@ -518,6 +533,12 @@ try {
     const members = await openLikeBrowser(ghOrigin, '/BdpSukses/members', ghHost, { isProjectHost: true });
     await waitFor(() => assert.ok(members.doc.body.textContent.includes('Our Family')), members.errors, 'members subfolder');
     members.dom.window.close();
+
+    const roomChat = await openLikeBrowser(ghOrigin, '/BdpSukses/room-chat', ghHost, { isProjectHost: true });
+    await waitFor(() => assert.ok(roomChat.doc.querySelector('main h1')?.textContent.includes('Room Chat')), roomChat.errors, 'room-chat subfolder');
+    assert.equal(roomChat.window.location.pathname, '/BdpSukses/room-chat');
+    assert.equal(roomChat.window.__BDP_BASENAME__, '/BdpSukses');
+    roomChat.dom.window.close();
 
     const missing = await openLikeBrowser(ghOrigin, '/BdpSukses/rute-ngawur', ghHost, { isProjectHost: true });
     await waitFor(() => assert.ok(missing.doc.querySelector('.bdp-notfound')), missing.errors, '404 subfolder');

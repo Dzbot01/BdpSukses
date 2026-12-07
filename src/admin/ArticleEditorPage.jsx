@@ -49,7 +49,7 @@ function formatDbDate(value) {
 
 export function ArticleEditorPage() {
   const { pathname } = useLocation();
-  const { isAdmin, user } = usePortal();
+  const { isAdmin, user, canWrite, canEdit } = usePortal();
   const editSlug = useMemo(() => {
     const m = pathname.match(/^\/admin\/buat-artikel\/([^/]+)$/);
     return m ? decodeURIComponent(m[1]) : '';
@@ -70,7 +70,7 @@ export function ArticleEditorPage() {
 
   // Muat artikel untuk mode edit.
   useEffect(() => {
-    if (!isAdmin || !editSlug) return;
+    if ((!isAdmin && !canWrite && !canEdit) || !editSlug) return;
     let active = true;
     setNotice(null);
     api.getArticle(editSlug)
@@ -191,6 +191,10 @@ export function ArticleEditorPage() {
   };
 
   const handleSave = async (targetStatus) => {
+    if (!editingId && !isAdmin && !canWrite) {
+      setNotice({ type: 'error', text: 'Membuat artikel baru memerlukan izin menulis dari admin.' });
+      return;
+    }
     if (!form.title.trim()) {
       setNotice({ type: 'error', text: 'Judul artikel wajib diisi.' });
       return;
@@ -262,16 +266,19 @@ export function ArticleEditorPage() {
 
   return (
     <AdminLayout
-      title="Buat Artikel"
-      subtitle="Tulis artikel baru dengan editor format profesional ala Word, lengkapi thumbnail, lalu terbitkan atau simpan sebagai draf."
+      allowContributor
+      title={isAdmin ? 'Buat Artikel' : 'Ruang Artikel Kontributor'}
+      subtitle={isAdmin
+        ? 'Tulis artikel baru dengan editor format profesional ala Word, lengkapi thumbnail, lalu terbitkan atau simpan sebagai draf.'
+        : 'Tulis dan kelola artikel milik Anda. Artikel bawaan dan milik penulis lain hanya dapat dikelola oleh admin.'}
       actions={(
         <div className="bdp-subtabs is-inline">
           <button type="button" className={tab === 'write' ? 'is-active' : ''} onClick={() => setTab('write')}>Editor</button>
-          <button type="button" className={tab === 'manage' ? 'is-active' : ''} onClick={() => setTab('manage')}>Kelola Artikel</button>
+          <button type="button" className={tab === 'manage' ? 'is-active' : ''} onClick={() => setTab('manage')}>{isAdmin ? 'Kelola Artikel' : 'Artikel Saya'}</button>
         </div>
       )}
     >
-      {!isAdmin ? null : tab === 'manage' ? (
+      {tab === 'manage' ? (
         <ManageArticles onEdit={(slug) => {
           window.history.pushState({}, '', `/admin/buat-artikel/${encodeURIComponent(slug)}`);
           window.dispatchEvent(new PopStateEvent('popstate'));
@@ -298,7 +305,7 @@ export function ArticleEditorPage() {
           ) : null}
 
           <div className="bdp-editor-top-actions">
-            {editingId ? (
+            {editingId && (isAdmin || canWrite) ? (
               <button type="button" className="bdp-btn-ghost" onClick={resetForm}>+ Tulis Artikel Baru</button>
             ) : <span />}
             <div>
@@ -414,13 +421,15 @@ export function ArticleEditorPage() {
                   ) : null}
                 </div>
 
-                <label className="bdp-checkbox-card">
-                  <input type="checkbox" checked={form.featured} onChange={(e) => set('featured', e.target.checked)} />
-                  <span>
-                    <strong>Jadikan Sorotan Utama</strong>
-                    <small>Tampil sebagai artikel utama di bagian teratas halaman Artikel.</small>
-                  </span>
-                </label>
+                {isAdmin ? (
+                  <label className="bdp-checkbox-card">
+                    <input type="checkbox" checked={form.featured} onChange={(e) => set('featured', e.target.checked)} />
+                    <span>
+                      <strong>Jadikan Sorotan Utama</strong>
+                      <small>Tampil sebagai artikel utama di bagian teratas halaman Artikel.</small>
+                    </span>
+                  </label>
+                ) : null}
               </div>
 
               <div className="bdp-panel" style={{ marginTop: '1.25rem' }}>
@@ -515,6 +524,7 @@ function blocksToEditableHtml(blocks = []) {
 // TAB KELOLA ARTIKEL
 // ============================================================================
 function ManageArticles() {
+  const { isAdmin } = usePortal();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -526,7 +536,9 @@ function ManageArticles() {
     setLoading(true);
     try {
       const res = await api.listArticles(true);
-      const map = new Map(ARTIKEL_LIST.map((a) => [a.slug, { ...a, source: 'bundled', status: 'published' }]));
+      const map = new Map(
+        (isAdmin ? ARTIKEL_LIST : []).map((a) => [a.slug, { ...a, source: 'bundled', status: 'published' }]),
+      );
       for (const row of res.items || []) map.set(row.slug, row);
       setItems([...map.values()].sort((a, b) => String(b.updatedAt || b.date || '').localeCompare(String(a.updatedAt || a.date || ''))));
     } catch (err) {
@@ -534,7 +546,7 @@ function ManageArticles() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [isAdmin]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -619,7 +631,7 @@ function ManageArticles() {
                     <div className="bdp-row-actions">
                       {item.status !== 'draft' ? <Link to={`/artikel/${item.slug}`} target="_blank">Lihat</Link> : null}
                       {item.source === 'supabase' ? <Link to={`/admin/buat-artikel/${item.slug}`}>Edit</Link> : null}
-                      {item.source === 'supabase' && item.status !== 'archived' ? (
+                      {item.source === 'supabase' && item.status !== 'archived' && isAdmin ? (
                         <button type="button" disabled={busyId === item.id} onClick={() => remove(item, true)}>Arsipkan</button>
                       ) : null}
                       {item.source === 'supabase' ? (

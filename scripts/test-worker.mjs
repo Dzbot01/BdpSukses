@@ -32,16 +32,49 @@ const USER_AUTH = {
   email: 'siswa@gmail.com',
   user_metadata: { full_name: 'Siswa', avatar_url: '' },
 };
+const USER2_AUTH = {
+  id: 'dddddddd-0000-4000-8000-000000000003',
+  email: 'teman@gmail.com',
+  user_metadata: { full_name: 'Teman', avatar_url: '' },
+};
 
 const db = {
   profiles: [
-    { id: ADMIN_AUTH.id, email: ADMIN_AUTH.email, full_name: 'Servindo', role: 'admin', status: 'active' },
-    { id: USER_AUTH.id, email: USER_AUTH.email, full_name: 'Siswa', role: 'user', status: 'active' },
+    { id: ADMIN_AUTH.id, email: ADMIN_AUTH.email, full_name: 'Servindo', role: 'admin', status: 'active', can_write: false, can_edit: false, can_upload: false },
+    { id: USER_AUTH.id, email: USER_AUTH.email, full_name: 'Siswa', role: 'user', status: 'active', can_write: false, can_edit: false, can_upload: false },
+    { id: USER2_AUTH.id, email: USER2_AUTH.email, full_name: 'Teman', role: 'user', status: 'active', can_write: false, can_edit: false, can_upload: false },
   ],
   articles: [],
   site_settings: [],
   asset_overrides: [],
+  contributions: [],
+  chat_rooms: [],
+  room_secrets: [],
+  room_members: [],
+  chat_messages: [],
+  highlights: [],
 };
+
+let uuidCounter = 100;
+function nextUuid() {
+  uuidCounter += 1;
+  return `eeeeeeee-0000-4000-8000-${String(uuidCounter).padStart(12, '0')}`;
+}
+
+function filterRows(rows, url, allowedCols) {
+  let out = rows;
+  for (const col of allowedCols) {
+    const raw = url.searchParams.get(col);
+    if (!raw) continue;
+    if (raw.startsWith('eq.')) out = out.filter((r) => String(r[col]) === raw.slice(3));
+    else if (raw.startsWith('neq.')) out = out.filter((r) => String(r[col]) !== raw.slice(4));
+    else if (raw.startsWith('in.(')) {
+      const ids = raw.slice(4, -1).split(',');
+      out = out.filter((r) => ids.includes(String(r[col])));
+    }
+  }
+  return out;
+}
 
 let pkceRequestBody = null;
 let createdArticleBody = null;
@@ -61,6 +94,7 @@ function mockFetchInstaller() {
     if (url.pathname === '/auth/v1/user') {
       if (authHeader === 'Bearer admin-jwt') return Response.json(ADMIN_AUTH);
       if (authHeader === 'Bearer user-jwt') return Response.json(USER_AUTH);
+      if (authHeader === 'Bearer user2-jwt') return Response.json(USER2_AUTH);
       return Response.json({ message: 'invalid jwt' }, { status: 401 });
     }
     if (url.pathname === '/auth/v1/token' && url.searchParams.get('grant_type') === 'pkce') {
@@ -82,6 +116,149 @@ function mockFetchInstaller() {
     // --- PostgREST ---
     if (!url.pathname.startsWith('/rest/v1/')) return Response.json({ message: 'not found' }, { status: 404 });
     const table = url.pathname.replace('/rest/v1/', '');
+    const callerUid = authHeader === 'Bearer admin-jwt' ? ADMIN_AUTH.id : authHeader === 'Bearer user-jwt' ? USER_AUTH.id : authHeader === 'Bearer user2-jwt' ? USER2_AUTH.id : '';
+
+    // --- RPC Chat Room (SECURITY DEFINER di Supabase) ---
+    if (table.startsWith('rpc/') && method === 'POST') {
+      const fn = table.slice(4);
+      if (fn === 'create_chat_room') {
+        if (body.p_is_private && !/^\d{6}$/.test(body.p_pin || '')) {
+          return Response.json({ code: '22023', message: 'PIN room privat wajib 6 digit angka.' }, { status: 400 });
+        }
+        const id = nextUuid();
+        db.chat_rooms.push({
+          id, name: body.p_name, creator_id: callerUid, max_members: body.p_max_members,
+          is_private: Boolean(body.p_is_private), created_at: new Date().toISOString(),
+        });
+        if (body.p_is_private) db.room_secrets.push({ room_id: id, pin_hash: `hash:${body.p_pin}` });
+        db.room_members.push({ room_id: id, user_id: callerUid, joined_at: new Date().toISOString() });
+        return Response.json(id);
+      }
+      if (fn === 'join_chat_room') {
+        const room = db.chat_rooms.find((r) => r.id === body.p_room_id);
+        if (!room) return Response.json({ code: 'P0001', message: 'Room tidak ditemukan atau sudah ditutup.' }, { status: 400 });
+        const members = db.room_members.filter((m) => m.room_id === room.id);
+        if (members.some((m) => m.user_id === callerUid)) return Response.json({ joined: false, alreadyMember: true });
+        if (room.is_private) {
+          const secret = db.room_secrets.find((s) => s.room_id === room.id);
+          if (secret?.pin_hash !== `hash:${body.p_pin}`) {
+            return Response.json({ code: '28P01', message: 'PIN salah. Periksa kembali 6 digit PIN room.' }, { status: 400 });
+          }
+        }
+        if (members.length >= room.max_members) {
+          return Response.json({ code: 'P0001', message: `Room sudah penuh (${room.max_members} / ${room.max_members} anggota).` }, { status: 400 });
+        }
+        db.room_members.push({ room_id: room.id, user_id: callerUid, joined_at: new Date().toISOString() });
+        return Response.json({ joined: true });
+      }
+      if (fn === 'leave_chat_room') {
+        const room = db.chat_rooms.find((r) => r.id === body.p_room_id);
+        if (room?.creator_id === callerUid) {
+          return Response.json({ code: 'P0001', message: 'Pembuat room tidak bisa keluar; gunakan Tutup Room.' }, { status: 400 });
+        }
+        db.room_members = db.room_members.filter((m) => !(m.room_id === body.p_room_id && m.user_id === callerUid));
+        return Response.json({ left: true });
+      }
+      if (fn === 'close_chat_room') {
+        const room = db.chat_rooms.find((r) => r.id === body.p_room_id);
+        if (!room) return Response.json({ code: 'P0001', message: 'Room sudah ditutup.' }, { status: 400 });
+        const caller = db.profiles.find((p) => p.id === callerUid);
+        if (room.creator_id !== callerUid && caller?.role !== 'admin') {
+          return Response.json({ code: '42501', message: 'Hanya pembuat room atau admin yang dapat menutup room.' }, { status: 403 });
+        }
+        // ON DELETE CASCADE di skema nyata
+        db.chat_rooms = db.chat_rooms.filter((r) => r.id !== room.id);
+        db.room_secrets = db.room_secrets.filter((s) => s.room_id !== room.id);
+        db.room_members = db.room_members.filter((m) => m.room_id !== room.id);
+        db.chat_messages = db.chat_messages.filter((m) => m.room_id !== room.id);
+        return Response.json({ closed: true, roomId: room.id });
+      }
+      return Response.json({ message: `unknown rpc ${fn}` }, { status: 404 });
+    }
+
+    if (table === 'public_profiles') {
+      const rows = filterRows(db.profiles.filter((p) => p.status !== 'suspended'), url, ['id']);
+      return Response.json(rows);
+    }
+    if (table === 'contribution_wall') {
+      return Response.json(db.contributions.filter((c) => c.status === 'sukses').map((c) => ({ donor_name: c.donor_name, domain_choice: c.domain_choice, confirmed_at: c.confirmed_at })));
+    }
+    if (table === 'contribution_stats') {
+      const sukses = db.contributions.filter((c) => c.status === 'sukses');
+      return Response.json([{
+        total: db.contributions.length,
+        sukses: sukses.length,
+        proses: db.contributions.length - sukses.length,
+        com_votes: db.contributions.filter((c) => c.domain_choice === 'com').length,
+        myid_votes: db.contributions.filter((c) => c.domain_choice === 'myid').length,
+        sukses_amount: sukses.reduce((s, c) => s + c.amount, 0),
+      }]);
+    }
+    if (table === 'contributions') {
+      if (method === 'GET') return Response.json(filterRows(db.contributions, url, ['id', 'user_id']));
+      if (method === 'POST') {
+        const row = { id: nextUuid(), created_at: new Date().toISOString(), updated_at: new Date().toISOString(), confirmed_at: null, confirmed_by: null, ...body };
+        if (row.domain_choice === 'com') row.amount = 3111;
+        db.contributions.push(row);
+        return Response.json([row], { status: 201 });
+      }
+      if (method === 'PATCH') {
+        const rows = filterRows(db.contributions, url, ['id']);
+        for (const r of rows) {
+          Object.assign(r, body, { updated_at: new Date().toISOString() });
+          r.confirmed_at = body.status === 'sukses' ? new Date().toISOString() : null;
+          r.confirmed_by = body.status === 'sukses' ? callerUid : null;
+        }
+        return Response.json(rows);
+      }
+      if (method === 'DELETE') {
+        const ids = new Set(filterRows(db.contributions, url, ['id']).map((r) => r.id));
+        db.contributions = db.contributions.filter((r) => !ids.has(r.id));
+        return new Response(null, { status: 204 });
+      }
+    }
+    if (table === 'chat_rooms') {
+      if (method === 'GET') return Response.json(filterRows(db.chat_rooms, url, ['id']));
+    }
+    if (table === 'room_members') {
+      if (method === 'GET') return Response.json(filterRows(db.room_members, url, ['room_id', 'user_id']));
+    }
+    if (table === 'chat_messages') {
+      if (method === 'GET') return Response.json(filterRows(db.chat_messages, url, ['id', 'room_id', 'user_id']));
+      if (method === 'POST') {
+        if (!db.room_members.some((m) => m.room_id === body.room_id && m.user_id === callerUid)) {
+          return Response.json({ code: '42501', message: 'new row violates row-level security policy' }, { status: 403 });
+        }
+        const row = { id: nextUuid(), created_at: new Date().toISOString(), ...body };
+        db.chat_messages.push(row);
+        return Response.json([row], { status: 201 });
+      }
+      if (method === 'DELETE') {
+        const ids = new Set(filterRows(db.chat_messages, url, ['id']).map((r) => r.id));
+        db.chat_messages = db.chat_messages.filter((r) => !ids.has(r.id));
+        return new Response(null, { status: 204 });
+      }
+    }
+    if (table === 'highlights') {
+      if (method === 'GET') return Response.json(filterRows(db.highlights, url, ['user_id']));
+      if (method === 'POST') {
+        const idx = db.highlights.findIndex((h) => h.user_id === body.user_id);
+        const row = { created_at: new Date().toISOString(), ...body };
+        if (idx >= 0) db.highlights[idx] = { ...db.highlights[idx], ...row };
+        else db.highlights.push(row);
+        return Response.json([idx >= 0 ? db.highlights[idx] : row], { status: 201 });
+      }
+      if (method === 'PATCH') {
+        const rows = filterRows(db.highlights, url, ['user_id']);
+        for (const r of rows) Object.assign(r, body);
+        return Response.json(rows);
+      }
+      if (method === 'DELETE') {
+        const uids = new Set(filterRows(db.highlights, url, ['user_id']).map((r) => r.user_id));
+        db.highlights = db.highlights.filter((r) => !uids.has(r.user_id));
+        return new Response(null, { status: 204 });
+      }
+    }
 
     if (table === 'profiles') {
       if (method === 'GET') {
@@ -127,8 +304,24 @@ function mockFetchInstaller() {
 
     if (table === 'asset_overrides') {
       if (method === 'GET') return Response.json(db.asset_overrides);
-      if (method === 'POST') { db.asset_overrides.push(...body); return new Response(null, { status: 201 }); }
-      if (method === 'DELETE') { db.asset_overrides.length = 0; return new Response(null, { status: 204 }); }
+      if (method === 'POST') {
+        for (const r of Array.isArray(body) ? body : [body]) {
+          const idx = db.asset_overrides.findIndex((o) => o.slot_key === r.slot_key);
+          if (idx >= 0) db.asset_overrides[idx] = { ...db.asset_overrides[idx], ...r };
+          else db.asset_overrides.push(r);
+        }
+        return new Response(null, { status: 201 });
+      }
+      if (method === 'DELETE') {
+        const slotEq = url.searchParams.get('slot_key');
+        if (slotEq?.startsWith('eq.')) {
+          const key = slotEq.slice(3);
+          db.asset_overrides = db.asset_overrides.filter((o) => o.slot_key !== key);
+        } else {
+          db.asset_overrides.length = 0;
+        }
+        return new Response(null, { status: 204 });
+      }
     }
 
     if (table === 'articles') {
@@ -136,16 +329,26 @@ function mockFetchInstaller() {
         const slugEq = url.searchParams.get('slug');
         if (slugEq) return Response.json(db.articles.filter((a) => a.slug === slugEq.slice(3)));
         if (url.searchParams.get('select') === 'author_id') return Response.json(db.articles.map((a) => ({ author_id: a.author_id })));
-        return Response.json(db.articles);
+        return Response.json(filterRows(db.articles, url, ['id', 'author_id']));
       }
       if (method === 'POST') {
         if (url.searchParams.has('is_featured')) return Response.json([]);
         createdArticleBody = body;
-        const row = { id: 'cccccccc-0000-4000-8000-000000000009', created_at: new Date().toISOString(), ...body };
+        const row = { id: nextUuid(), created_at: new Date().toISOString(), ...body };
         db.articles.push(row);
         return Response.json([row], { status: 201 });
       }
-      if (method === 'PATCH') return Response.json([]);
+      if (method === 'PATCH') {
+        if (!url.searchParams.has('id')) return Response.json([]);
+        const rows = filterRows(db.articles, url, ['id']);
+        for (const r of rows) Object.assign(r, body);
+        return Response.json(rows);
+      }
+      if (method === 'DELETE') {
+        const ids = new Set(filterRows(db.articles, url, ['id']).map((r) => r.id));
+        db.articles = db.articles.filter((r) => !ids.has(r.id));
+        return new Response(null, { status: 204 });
+      }
     }
 
     if (table === 'article_revisions') return Response.json([]);
@@ -273,7 +476,7 @@ try {
     assert.equal((await call('/api/admin/users')).status, 401);
     assert.equal((await call('/api/admin/users', { cookie: 'bdp_at=user-jwt' })).status, 403);
     const usersRes = await (await call('/api/admin/users', { cookie: 'bdp_at=admin-jwt' })).json();
-    assert.equal(usersRes.items.length, 2);
+    assert.equal(usersRes.items.length, 3);
     assert.equal(usersRes.items.find((u) => u.email === 'servindo342@gmail.com').isPrimaryAdmin, true);
 
     // Admin utama tidak boleh diubah role-nya
@@ -389,6 +592,272 @@ try {
     const cfgDefault = await (await call('/api/config')).json();
     assert.equal(cfgDefault.googleEnabled, true);
     pass('Pre-check provider Google: saat OFF dialihkan kembali ke modal situs dengan auth_error ramah; saat ON diteruskan ke OAuth');
+  }
+
+  // 10. Izin per user & Profil (tanpa eskalasi diri)
+  {
+    const me0 = (await (await call('/api/auth/me', { cookie: 'bdp_at=user-jwt' })).json()).user;
+    assert.deepEqual(me0.permissions, { canWrite: false, canEdit: false, canUpload: false, hasAny: false });
+
+    // Admin mengaktifkan izin Upload & menulis untuk USER_AUTH
+    const grant = await call(`/api/admin/users/${USER_AUTH.id}`, {
+      method: 'PATCH', cookie: 'bdp_at=admin-jwt', body: { canUpload: true, canWrite: true },
+    });
+    assert.equal(grant.status, 200);
+    const me1 = (await (await call('/api/auth/me', { cookie: 'bdp_at=user-jwt' })).json()).user;
+    assert.deepEqual(me1.permissions, { canWrite: true, canEdit: false, canUpload: true, hasAny: true });
+    const usersStats = await (await call('/api/admin/users', { cookie: 'bdp_at=admin-jwt' })).json();
+    assert.equal(usersStats.stats.permittedUsers, 2, 'admin + 1 user berizin');
+
+    // Nilai non-boolean ditolak
+    assert.equal((await call(`/api/admin/users/${USER_AUTH.id}`, {
+      method: 'PATCH', cookie: 'bdp_at=admin-jwt', body: { canWrite: 'ya' },
+    })).status, 400);
+
+    // Update profil sendiri oleh user tanpa izin khusus (USER2) — mencoba menyelipkan role/can_write harus diabaikan
+    const saveProf = await call('/api/profile', {
+      method: 'PUT', cookie: 'bdp_at=user2-jwt',
+      body: {
+        name: 'Teman BDP', headline: 'Alumni 2026', occupation: 'Kasir Ritel', bio: 'Halo!',
+        bannerUrl: 'https://cdn.example.com/banner.jpg',
+        links: [{ label: 'IG', url: 'https://instagram.com/teman' }, { label: 'Jahat', url: 'javascript:alert(1)' }],
+        role: 'admin', canWrite: true, can_upload: true, status: 'active',
+      },
+    });
+    assert.equal(saveProf.status, 400, 'tautan javascript: harus ditolak');
+    const saveProfOk = await call('/api/profile', {
+      method: 'PUT', cookie: 'bdp_at=user2-jwt',
+      body: {
+        name: 'Teman BDP', headline: 'Alumni 2026', occupation: 'Kasir Ritel', bio: 'Halo!',
+        bannerUrl: 'https://cdn.example.com/banner.jpg',
+        links: [{ label: 'IG', url: 'https://instagram.com/teman' }],
+        role: 'admin', canWrite: true, can_upload: true,
+      },
+    });
+    assert.equal(saveProfOk.status, 200);
+    const me2 = (await (await call('/api/auth/me', { cookie: 'bdp_at=user2-jwt' })).json()).user;
+    assert.equal(me2.name, 'Teman BDP');
+    assert.equal(me2.role, 'user', 'role tidak dapat diekskalasi lewat /api/profile');
+    assert.equal(me2.permissions.hasAny, false, 'izin tidak dapat diberi sendiri lewat /api/profile');
+    assert.equal(me2.profile.occupation, 'Kasir Ritel');
+
+    // Profil publik dapat dibaca tamu tanpa membocorkan email
+    const pubProf = await (await call(`/api/profile?id=${USER2_AUTH.id}`)).json();
+    assert.equal(pubProf.profile.name, 'Teman BDP');
+    assert.equal(pubProf.profile.email, undefined);
+    pass('Izin per user di /api/auth/me & PATCH admin; edit profil sendiri tanpa eskalasi role/izin; tautan javascript: ditolak');
+  }
+
+  // 11. Unggah media pengguna (profil vs konten berizin)
+  {
+    const png = `data:image/png;base64,${Buffer.from([0x89, 0x50, 0x4e, 0x47]).toString('base64')}`;
+    // USER2 tanpa izin: boleh upload foto profil, ditolak untuk konten
+    const upProfile = await call('/api/upload', {
+      method: 'POST', cookie: 'bdp_at=user2-jwt', body: { context: 'profile', dataUrl: png },
+    });
+    assert.equal(upProfile.status, 201);
+    assert.ok((await upProfile.json()).url.includes(`/user-media/${USER2_AUTH.id}/profile/`));
+    const deniedContent = await call('/api/upload', {
+      method: 'POST', cookie: 'bdp_at=user2-jwt', body: { context: 'content', dataUrl: png },
+    });
+    assert.equal(deniedContent.status, 403);
+
+    // USER_AUTH punya canUpload: boleh upload video konten
+    const mp4 = `data:video/mp4;base64,${Buffer.from([0x00, 0x00, 0x00, 0x18]).toString('base64')}`;
+    const upVideo = await call('/api/upload', {
+      method: 'POST', cookie: 'bdp_at=user-jwt', body: { context: 'content', dataUrl: mp4 },
+    });
+    assert.equal(upVideo.status, 201);
+    assert.ok((await upVideo.json()).url.endsWith('.mp4'));
+    pass('Unggah /api/upload: semua user boleh foto profil (<uid>/profile), konten video/gambar wajib izin Upload');
+  }
+
+  // 12. Kontribusi: hasAny gate, .com dipaksa Rp 3.111, proses -> sukses hanya admin
+  {
+    const noPermPost = await call('/api/contributions', {
+      method: 'POST', cookie: 'bdp_at=user2-jwt',
+      body: { donorName: 'Teman', domainChoice: 'com', amount: 50000 },
+    });
+    assert.equal(noPermPost.status, 403, 'user tanpa izin tidak dapat mengirim kontribusi');
+
+    const comPost = await call('/api/contributions', {
+      method: 'POST', cookie: 'bdp_at=user-jwt',
+      body: { donorName: 'Siswa', domainChoice: 'com', amount: 999999, note: 'Semangat!' },
+    });
+    assert.equal(comPost.status, 201);
+    const comItem = (await comPost.json()).item;
+    assert.equal(comItem.amount, 3111, 'nominal .com selalu dipaksa Rp 3.111 di sisi server');
+    assert.equal(comItem.status, 'proses');
+
+    const myidPost = await call('/api/contributions', {
+      method: 'POST', cookie: 'bdp_at=user-jwt',
+      body: { donorName: 'Siswa', domainChoice: 'myid', amount: 25000 },
+    });
+    assert.equal(myidPost.status, 201);
+    assert.equal((await myidPost.json()).item.amount, 25000);
+
+    // User tidak bisa mengubah status sendiri menjadi sukses
+    assert.equal((await call(`/api/contributions/${comItem.id}`, {
+      method: 'PATCH', cookie: 'bdp_at=user-jwt', body: { status: 'sukses' },
+    })).status, 403);
+
+    // Sebelum sukses, belum muncul di papan apresiasi publik
+    const before = await (await call('/api/contributions')).json();
+    assert.equal(before.wall.length, 0);
+    assert.equal(before.stats.proses, 2);
+
+    const confirm = await call(`/api/contributions/${comItem.id}`, {
+      method: 'PATCH', cookie: 'bdp_at=admin-jwt', body: { status: 'sukses' },
+    });
+    assert.equal(confirm.status, 200);
+    const after = await (await call('/api/contributions')).json();
+    assert.equal(after.wall.length, 1);
+    assert.equal(after.stats.suksesAmount, 3111);
+    assert.equal(after.stats.comVotes, 1);
+    assert.equal(after.stats.myidVotes, 1);
+    pass('Kontribusi: butuh ≥1 izin, .com dipaksa Rp 3.111, status awal proses, konfirmasi sukses khusus admin & memperbarui statistik');
+  }
+
+  // 13. Room Chat: buat publik/privat PIN 6 digit, batas kapasitas, privasi pesan & hapus histori saat tutup
+  {
+    const badPin = await call('/api/rooms', {
+      method: 'POST', cookie: 'bdp_at=user-jwt',
+      body: { name: 'Salah PIN', maxMembers: 5, isPrivate: true, pin: '12ab' },
+    });
+    assert.equal(badPin.status, 400);
+
+    const created = await call('/api/rooms', {
+      method: 'POST', cookie: 'bdp_at=user-jwt',
+      body: { name: 'Ruang Privat Uji', maxMembers: 2, isPrivate: true, pin: '112233' },
+    });
+    assert.equal(created.status, 201);
+    const roomId = (await created.json()).id;
+
+    // Tamu & non-anggota melihat kartu room tetapi tidak bisa membaca pesan
+    const guestView = await (await call(`/api/rooms/${roomId}`)).json();
+    assert.equal(guestView.room.memberCount, 1, 'pembuat otomatis bergabung');
+    assert.equal(guestView.room.canRead, false);
+
+    // Anggota mengirim pesan
+    const msg = await call(`/api/rooms/${roomId}/messages`, {
+      method: 'POST', cookie: 'bdp_at=user-jwt', body: { body: 'Pesan rahasia pertama' },
+    });
+    assert.equal(msg.status, 201);
+
+    // Admin mencoba gabung dengan PIN salah -> 403 / 28P01
+    const wrongPin = await call(`/api/rooms/${roomId}/join`, {
+      method: 'POST', cookie: 'bdp_at=admin-jwt', body: { pin: '999999' },
+    });
+    assert.equal(wrongPin.status, 403);
+    assert.equal((await wrongPin.json()).code, '28P01');
+
+    // PIN benar (USER2) berhasil masuk dan membaca histori
+    const okJoin = await call(`/api/rooms/${roomId}/join`, {
+      method: 'POST', cookie: 'bdp_at=user2-jwt', body: { pin: '112233' },
+    });
+    assert.equal(okJoin.status, 200);
+    const memberView = await (await call(`/api/rooms/${roomId}`, { cookie: 'bdp_at=user2-jwt' })).json();
+    assert.equal(memberView.room.canRead, true);
+    assert.equal(memberView.messages.length, 1);
+
+    // Room penuh (2/2) -> admin (belum bergabung) ditolak
+    const fullJoin = await call(`/api/rooms/${roomId}/join`, {
+      method: 'POST', cookie: 'bdp_at=admin-jwt', body: { pin: '112233' },
+    });
+    assert.equal(fullJoin.status, 400);
+    assert.ok((await fullJoin.json()).error.includes('penuh'));
+
+    // Non-kreator (USER2) tidak bisa menutup room
+    assert.equal((await call(`/api/rooms/${roomId}/close`, { method: 'POST', cookie: 'bdp_at=user2-jwt' })).status, 403);
+
+    // Kreator menutup room -> seluruh pesan, anggota & PIN terhapus
+    const close = await call(`/api/rooms/${roomId}/close`, { method: 'POST', cookie: 'bdp_at=user-jwt' });
+    assert.equal(close.status, 200);
+    assert.equal(db.chat_messages.filter((m) => m.room_id === roomId).length, 0);
+    assert.equal(db.room_members.filter((m) => m.room_id === roomId).length, 0);
+    assert.equal(db.room_secrets.filter((s) => s.room_id === roomId).length, 0);
+    const afterClose = await call(`/api/rooms/${roomId}`, { cookie: 'bdp_at=user-jwt' });
+    assert.equal(afterClose.status, 404);
+    assert.equal((await afterClose.json()).code, 'ROOM_CLOSED');
+    pass('Room Chat: PIN 6 digit wajib untuk privat, PIN salah 28P01, batas kapasitas, pesan hanya untuk anggota, tutup room menghapus histori (CASCADE)');
+  }
+
+  // 14. Sorotan: 1 per user, butuh izin menulis/mengedit, kepemilikan ditegakkan
+  {
+    const noWrite = await call('/api/highlights', {
+      method: 'POST', cookie: 'bdp_at=user2-jwt',
+      body: { kind: 'image', title: 'X', mediaUrl: 'https://cdn.example.com/a.jpg' },
+    });
+    assert.equal(noWrite.status, 403, 'user tanpa izin menulis tidak dapat membuat sorotan');
+
+    const first = await call('/api/highlights', {
+      method: 'POST', cookie: 'bdp_at=user-jwt',
+      body: { kind: 'video', title: 'Vlog PKL', mediaUrl: 'https://youtu.be/dQw4w9WgXcQ', body: 'Seru!' },
+    });
+    assert.equal(first.status, 201);
+    const second = await call('/api/highlights', {
+      method: 'POST', cookie: 'bdp_at=user-jwt',
+      body: { kind: 'thread', title: 'Utasan PKL', threadItems: [{ text: 'Bagian 1' }, { text: 'Bagian 2' }] },
+    });
+    assert.equal(second.status, 201);
+    const list = await (await call('/api/highlights', { cookie: 'bdp_at=user-jwt' })).json();
+    assert.equal(list.items.filter((h) => h.userId === USER_AUTH.id).length, 1, 'upsert menjaga maksimal 1 sorotan per user');
+    assert.equal(list.mine.kind, 'thread');
+    assert.equal(list.mine.threadItems.length, 2);
+
+    // User lain (admin di sini boleh, user2 tanpa izin 403). Beri user2 canEdit lalu coba edit sorotan user1 -> 403.
+    await call(`/api/admin/users/${USER2_AUTH.id}`, { method: 'PATCH', cookie: 'bdp_at=admin-jwt', body: { canEdit: true } });
+    const foreignEdit = await call(`/api/highlights/${USER_AUTH.id}`, {
+      method: 'PUT', cookie: 'bdp_at=user2-jwt',
+      body: { kind: 'image', title: 'Bajak', mediaUrl: 'https://cdn.example.com/x.jpg' },
+    });
+    assert.equal(foreignEdit.status, 403);
+
+    // Hapus milik sendiri berhasil
+    assert.equal((await call(`/api/highlights/${USER_AUTH.id}`, { method: 'DELETE', cookie: 'bdp_at=user-jwt' })).status, 200);
+    pass('Sorotan: wajib izin menulis, maksimal 1 per user (upsert), user berizin edit tetap tidak bisa mengubah sorotan orang lain');
+  }
+
+  // 15. Artikel kontributor & Pengaturan Kontribusi (catatan developer + banner)
+  {
+    // USER_AUTH punya canWrite, USER2 hanya canEdit
+    const ownCreate = await call('/api/articles', {
+      method: 'POST', cookie: 'bdp_at=user-jwt',
+      body: { title: 'Artikel Kontributor', contentHtml: '<p>Isi kontributor</p>', featured: true },
+    });
+    assert.equal(ownCreate.status, 201);
+    const ownItem = (await ownCreate.json()).item;
+    assert.equal(ownItem.featured, false, 'kontributor non-admin tidak dapat menjadikan artikelnya featured');
+
+    const editOnlyCreate = await call('/api/articles', {
+      method: 'POST', cookie: 'bdp_at=user2-jwt',
+      body: { title: 'Tidak Boleh', contentHtml: '<p>x</p>' },
+    });
+    assert.equal(editOnlyCreate.status, 403, 'izin mengedit saja tidak dapat membuat artikel baru');
+
+    // Edit artikel orang lain (milik admin dari tes 6) oleh USER2 -> 403
+    const adminArticle = db.articles.find((a) => a.author_id === ADMIN_AUTH.id);
+    const foreignArticle = await call(`/api/articles/${adminArticle.id}`, {
+      method: 'PUT', cookie: 'bdp_at=user2-jwt',
+      body: { title: 'Bajak', contentHtml: '<p>bajak</p>' },
+    });
+    assert.equal(foreignArticle.status, 403);
+
+    // Daftar ?all=1 untuk kontributor hanya memuat artikel miliknya
+    const mineAll = await (await call('/api/articles?all=1', { cookie: 'bdp_at=user-jwt' })).json();
+    assert.equal(mineAll.items.length, 1);
+    assert.equal(mineAll.items[0].id, ownItem.id);
+
+    // Pengaturan Kontribusi oleh admin tampil di /api/config publik
+    const saveKontribusi = await call('/api/admin/settings', {
+      method: 'PUT', cookie: 'bdp_at=admin-jwt',
+      body: { kontribusi: { developerNote: 'Catatan dev uji Worker.', bannerUrl: 'https://cdn.example.com/banner-kontribusi.jpg' } },
+    });
+    assert.equal(saveKontribusi.status, 200);
+    const pubCfg = await (await call('/api/config')).json();
+    assert.equal(pubCfg.kontribusi.developerNote, 'Catatan dev uji Worker.');
+    assert.equal(pubCfg.assets['kontribusi.banner']?.url, 'https://cdn.example.com/banner-kontribusi.jpg');
+    pass('Artikel kontributor: canWrite membuat (tanpa featured), canEdit tidak bisa membuat/membajak artikel orang lain; pengaturan Kontribusi live di /api/config');
   }
 
   console.log(results.join('\n'));

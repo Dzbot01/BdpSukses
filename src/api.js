@@ -55,6 +55,33 @@ export const api = {
   },
   updateUser: (id, patch) => request(`/api/admin/users/${encodeURIComponent(id)}`, { method: 'PATCH', body: patch }),
   uploadMedia: (dataUrl) => request('/api/admin/upload', { method: 'POST', body: { dataUrl } }),
+
+  // Profil & media pengguna
+  getProfile: (id) => request(`/api/profile${id ? `?id=${encodeURIComponent(id)}` : ''}`),
+  saveProfile: (payload) => request('/api/profile', { method: 'PUT', body: payload }),
+  uploadUserMedia: (dataUrl, context = 'content') => request('/api/upload', { method: 'POST', body: { dataUrl, context } }),
+
+  // Kontribusi (QRIS)
+  listContributions: (all = false) => request(`/api/contributions${all ? '?all=1' : ''}`),
+  createContribution: (payload) => request('/api/contributions', { method: 'POST', body: payload }),
+  updateContribution: (id, status) => request(`/api/contributions/${encodeURIComponent(id)}`, { method: 'PATCH', body: { status } }),
+  deleteContribution: (id) => request(`/api/contributions/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+  // Room Chat
+  listRooms: () => request('/api/rooms'),
+  createRoom: (payload) => request('/api/rooms', { method: 'POST', body: payload }),
+  getRoom: (id) => request(`/api/rooms/${encodeURIComponent(id)}`),
+  joinRoom: (id, pin = '') => request(`/api/rooms/${encodeURIComponent(id)}/join`, { method: 'POST', body: { pin } }),
+  leaveRoom: (id) => request(`/api/rooms/${encodeURIComponent(id)}/leave`, { method: 'POST' }),
+  closeRoom: (id) => request(`/api/rooms/${encodeURIComponent(id)}/close`, { method: 'POST' }),
+  sendRoomMessage: (id, text) => request(`/api/rooms/${encodeURIComponent(id)}/messages`, { method: 'POST', body: { body: text } }),
+  deleteRoomMessage: (messageId) => request(`/api/rooms/messages/${encodeURIComponent(messageId)}`, { method: 'DELETE' }),
+
+  // Sorotan (1 per user)
+  listHighlights: () => request('/api/highlights'),
+  createHighlight: (payload) => request('/api/highlights', { method: 'POST', body: payload }),
+  updateHighlight: (userId, payload) => request(`/api/highlights/${encodeURIComponent(userId)}`, { method: 'PUT', body: payload }),
+  deleteHighlight: (userId) => request(`/api/highlights/${encodeURIComponent(userId)}`, { method: 'DELETE' }),
 };
 
 export function loginWithGoogle(nextPath) {
@@ -65,7 +92,10 @@ export function loginWithGoogle(nextPath) {
 export function fileToDataUrl(file, maxBytes = 4 * 1024 * 1024) {
   return new Promise((resolve, reject) => {
     if (!file) return reject(new Error('File tidak ditemukan.'));
-    if (file.size > maxBytes) return reject(new Error('Ukuran file maksimal 4 MB.'));
+    if (file.size > maxBytes) {
+      const mb = Math.round((maxBytes / (1024 * 1024)) * 10) / 10;
+      return reject(new Error(`Ukuran file maksimal ${mb} MB.`));
+    }
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result || ''));
     reader.onerror = () => reject(new Error('Gagal membaca file.'));

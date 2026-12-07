@@ -10,9 +10,11 @@ const TABS = [
   { to: '/admin/users', label: 'Data User', desc: 'Kelola peran & status akun' },
 ];
 
-export function AdminLayout({ title, subtitle, actions, children }) {
-  const { authLoaded, user, isAdmin, openLogin, supabaseConfigured } = usePortal();
+export function AdminLayout({ title, subtitle, actions, children, allowContributor = false }) {
+  const { authLoaded, user, isAdmin, canWrite, canEdit, openLogin, supabaseConfigured } = usePortal();
   const { pathname } = useLocation();
+  const canAccess = isAdmin || (allowContributor && (canWrite || canEdit));
+  const visibleTabs = isAdmin ? TABS : TABS.filter((t) => t.to === '/admin/buat-artikel');
 
   if (!authLoaded) {
     return (
@@ -36,15 +38,15 @@ export function AdminLayout({ title, subtitle, actions, children }) {
     );
   }
 
-  if (!isAdmin) {
+  if (!canAccess) {
     return (
       <div className="bdp-admin bdp-admin-center">
         <div className="bdp-admin-gate">
           <span className="bdp-admin-gate-eyebrow">Akses Dibatasi · 403</span>
-          <h1>Akses Khusus Admin</h1>
+          <h1>{allowContributor ? 'Memerlukan Izin Menulis / Mengedit' : 'Akses Khusus Admin'}</h1>
           <p>
             Akun <strong>{user.email}</strong> terdaftar dengan peran <strong>User</strong>. Hubungi admin utama
-            untuk meminta peningkatan peran.
+            untuk meminta {allowContributor ? 'izin menulis atau mengedit artikel' : 'peningkatan peran'}.
           </p>
           <Link to="/" className="bdp-btn-primary">Kembali ke Beranda</Link>
         </div>
@@ -57,7 +59,7 @@ export function AdminLayout({ title, subtitle, actions, children }) {
       <div className="bdp-admin-topbar">
         <div className="bdp-admin-container bdp-admin-topbar-inner">
           <div>
-            <p className="bdp-admin-eyebrow">BDP 2023–2026 · Admin Panel</p>
+            <p className="bdp-admin-eyebrow">{isAdmin ? 'BDP 2023–2026 · Admin Panel' : 'BDP 2023–2026 · Ruang Kontributor'}</p>
             <h1>{title}</h1>
             {subtitle ? <p className="bdp-admin-subtitle">{subtitle}</p> : null}
           </div>
@@ -68,7 +70,7 @@ export function AdminLayout({ title, subtitle, actions, children }) {
       <div className="bdp-admin-tabs-bar">
         <div className="bdp-admin-container">
           <nav className="bdp-admin-tabs" aria-label="Menu Admin Panel">
-            {TABS.map((tab) => {
+            {visibleTabs.map((tab) => {
               const active = pathname === tab.to || pathname.startsWith(`${tab.to}/`);
               return (
                 <Link key={tab.to} to={tab.to} className={active ? 'is-active' : ''} aria-current={active ? 'page' : undefined}>

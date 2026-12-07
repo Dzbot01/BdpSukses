@@ -8,6 +8,11 @@
   'use strict';
   var KNOWN_ROOT_SEGMENTS = [
     'artikel',
+    'admin',
+    'profil',
+    'kontribusi',
+    'room-chat',
+    'sorotan',
     'members',
     'guru-produktif',
     'history-walas',

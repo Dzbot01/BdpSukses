@@ -21,21 +21,43 @@ Browser (React SPA)
                                         └── Supabase Auth (Google PKCE), PostgREST (RLS), Storage
 ```
 
-- **Role**: `user` (dapat masuk via Google & membaca artikel) dan `admin` (akses `/admin/*`).
-  Admin utama **`servindo342@gmail.com`** selalu terkunci sebagai admin aktif (tidak bisa diturunkan
-  atau disuspend, termasuk lewat API langsung).
+- **Role & Izin Kontributor**: `user` (masuk via Google, membaca artikel/sorotan, mengatur profil,
+  serta membuat/bergabung ke Room Chat) dan `admin` (akses penuh `/admin/*`). Admin utama
+  **`servindo342@gmail.com`** selalu terkunci sebagai admin aktif. Admin dapat memberi 3 izin per user
+  di Data User: **izin menulis** (`can_write`), **izin mengedit** (`can_edit`), dan **izin Upload**
+  (`can_upload`). User dengan ≥1 izin (`hasAnyPermission`) mendapat akses menu **Kontribusi** & sidebar
+  **Kontributor**; `can_write` membuat artikel/Sorotan sendiri, `can_edit` mengedit milik sendiri, dan
+  `can_upload` mengunggah media konten ke bucket `user-media` (tanpa izin ini tetap bisa menempel URL https://).
 - **Admin Panel** (muncul otomatis di sidebar bila admin masuk):
   1. **Pengaturan** (`/admin/pengaturan`): ubah semua gambar/media di setiap halaman (tercatat judul &
-     letaknya dalam **99 slot** katalog di `shared/asset-catalog.json`), ganti lagu latar, dan
+     letaknya dalam **102 slot** katalog di `shared/asset-catalog.json`, termasuk logo SMK Globin,
+     favicon, roadmap Challenge Success, serta banner & QRIS Kontribusi), ganti lagu latar, dan
      kustomisasi modal/halaman Tanya AI. Perubahan berlaku langsung di seluruh halaman.
-  2. **Buat Artikel** (`/admin/artikel`): editor WYSIWYG ala Word (heading, font, warna, daftar,
+  2. **Buat Artikel** (`/admin/buat-artikel`): editor WYSIWYG ala Word (heading, font, warna, daftar,
      tabel, kutipan, gambar/unggah, tautan, kode, pratinjau, Daftar Isi otomatis) + thumbnail & status
-     publikasi/revisi.
-  3. **Data User** (`/admin/users`): statistik pengguna, pencarian, ubah role `user`/`admin`, dan
-     suspend/aktifkan akun (kecuali admin utama).
+     publikasi/revisi. Kontributor berizin hanya melihat & mengelola artikel miliknya (tanpa toggle Featured).
+  3. **Data User** (`/admin/users`): statistik pengguna & kontributor berizin, pencarian, ubah role
+     `user`/`admin`, suspend/aktifkan akun (kecuali admin utama), serta toggle 3 izin kontributor.
+- **Fitur Komunitas**:
+  - **Profil** (`/profil`, `/profil/:id`): banner & foto profil (unggah maks 4 MB), nama, status/headline,
+    pekerjaan, bio data, dan hingga 12 tautan tambahan (hanya http/https).
+  - **Kontribusi** (`/kontribusi`, khusus admin & user berizin): banner foto modal + catatan developer
+    (dapat diubah admin), 2 opsi opini domain — `Ganti Domain pake .com biar profesional` (nominal
+    otomatis terkunci **Rp. 3.111**) atau `Mungkin my.id masih Worth it` (nominal bebas) — modal QRIS
+    Boosteryuk, status awal `proses` lalu diverifikasi admin menjadi `sukses`, statistik opini & papan donatur.
+  - **Room Chat** (`/room-chat`, `/room-chat/:id`): grid kartu room aktif (jumlah anggota/kapasitas &
+    indikator gembok privat), buat room publik atau privat dengan **PIN 6 digit** (hash `pgcrypto`),
+    histori chat tersimpan selama room aktif dan **dihapus permanen (CASCADE) saat room ditutup**.
+  - **Sorotan** (`/sorotan`): feed publik berisi maksimal **1 sorotan per user** (video MP4/WebM/YouTube,
+    gambar, atau utasan multi-bagian) dari admin & user berizin.
 - **Artikel** (`/artikel`): tampilan editorial profesional **tanpa card** dan **tanpa label/badge di
   atas thumbnail**. Kolom samping berisi **Daftar Isi / Navigasi Artikel** profesional. 4 artikel bawaan
   tetap tampil sebagai fallback offline dan digabung dengan artikel dari Supabase.
+- **Penyesuaian UI**: logo header & favicon memakai logo SMK Globin Bogor; header datar tanpa kartu di
+  `scrollY = 0` (ikon/teks otomatis terang di atas `/kata-kita` yang kini tanpa animasi background) lalu
+  berubah menjadi kartu putih transparan (*backdrop blur*) saat di-scroll; menu **Artikel** dipindah ke
+  dekat bawah sebelum More/About; sidemenu diberi ruang bawah tambahan; `/challenge-success` memakai
+  gambar roadmap jalan berliku transparan tanpa kartu.
 
 ---
 
@@ -72,12 +94,12 @@ npx -y wrangler@4.171.0 dev --port 8787
 
 Project: **`https://bsfiluespnzvrsdzkipj.supabase.co`**
 
-> **Status project `bsfiluespnzvrsdzkipj` (7 Des 2026):** kedua migrasi di bawah, `supabase/seed.sql`
-> (99 slot katalog + 4 artikel + pengaturan musik/AI), serta Auth `uri_allow_list`
-> (`https://bdpsukses.*.workers.dev/api/auth/callback` & `http://127.0.0.1:8787/api/auth/callback`)
-> **sudah diterapkan dan lolos uji RLS langsung di Postgres**. Langkah 1 hanya perlu diulang bila
-> membuat ulang project baru. Custom domain **`https://bdpsukses.my.id`** (dan `www.bdpsukses.my.id`)
-> juga sudah terdaftar sebagai Site URL & Redirect URLs di Supabase Auth.
+> **Status project `bsfiluespnzvrsdzkipj` (7 Des 2026):** seluruh migrasi awal, migrasi komunitas
+> (`20261207020000`–`20261207020200`), seed (katalog kini **102 slot** + 4 artikel + pengaturan musik/AI),
+> serta Auth `uri_allow_list` **sudah diterapkan di database live** dan seluruh assertion komunitas di
+> `supabase/tests/verify_community_rls.sql` **lulus 100% di Postgres live**. Langkah 1 hanya perlu
+> diulang bila membuat ulang project baru. Custom domain **`https://bdpsukses.my.id`** (dan
+> `www.bdpsukses.my.id`) sudah terdaftar sebagai Site URL & Redirect URLs di Supabase Auth.
 
 Di **Supabase Dashboard → SQL Editor**, jalankan berurutan:
 
@@ -89,8 +111,19 @@ Di **Supabase Dashboard → SQL Editor**, jalankan berurutan:
    *default privileges* `SELECT`/`INSERT`/`UPDATE`/`DELETE`), mencabut `TRUNCATE` dari role API,
    serta mengunci RLS profil (anti-eskalasi role, anti *self-unsuspend*, dan pelindung admin utama
    di level database).
-3. `supabase/seed.sql` — mengisi 99 slot katalog aset awal + pengaturan default (musik & Tanya AI)
+3. `supabase/migrations/20261207020000_community_profiles_permissions.sql` — kolom profil komunitas &
+   3 izin kontributor, view `public_profiles`, tabel + RLS `contributions`, `chat_rooms`,
+   `chat_room_secrets`, `room_members`, `chat_messages`, `highlights`, RPC chat (`create/join/leave/close`
+   dengan hash PIN `pgcrypto`), penegakan kepemilikan artikel kontributor, serta bucket `user-media`.
+4. `supabase/migrations/20261207020100_fix_chat_room_pgcrypto_search_path.sql` — memastikan RPC chat
+   `SECURITY DEFINER` memakai `search_path = public, extensions` untuk fungsi `crypt`/`gen_salt`.
+5. `supabase/migrations/20261207020200_contribution_stats.sql` — view `contribution_stats` publik
+   (jumlah `proses`/`sukses`, suara `.com` vs `myid`, total dana terverifikasi) & penyederhanaan trigger.
+6. `supabase/seed.sql` — mengisi 102 slot katalog aset awal + pengaturan default (musik & Tanya AI)
    + 4 artikel bawaan.
+7. *(Opsional, verifikasi keamanan)* `supabase/tests/verify_community_rls.sql` — uji RLS & RPC komunitas
+   langsung di SQL Editor (anti-eskalasi izin, paksa Rp 3.111, PIN salah, room penuh, 1 sorotan/user,
+   anti self-confirm kontribusi, dan CASCADE hapus histori chat; membersihkan data uji di akhir).
 
 Ambil **Publishable key** (`sb_publishable_...`) di **Project Settings → API Keys**. Jangan pernah
 menaruh *secret key* di kode klien atau di Git.

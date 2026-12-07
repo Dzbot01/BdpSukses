@@ -33,7 +33,8 @@ const ENTRY_PATH = join(ROOT, 'src', 'artikel', 'entry.jsx');
 const START_MARK = '/*__BDP_ARTIKEL_START__*/';
 const END_MARK = '/*__BDP_ARTIKEL_END__*/';
 
-const NAV_ANCHOR = '{name:"Kata Kita",path:"/kata-kita",icon:A.jsx(I3,{size:20})}';
+const LEGACY_NAV_ANCHOR = '{name:"Kata Kita",path:"/kata-kita",icon:A.jsx(I3,{size:20})}';
+const NAV_ANCHOR = '{name:"More",path:"/more",icon:A.jsx(b3,{size:20})}';
 const NAV_ITEM =
   '{name:"Artikel",path:"/artikel",icon:A.jsx(__BDP_ARTIKEL__.ArtikelNavIcon,{size:20})}';
 
@@ -46,6 +47,14 @@ const NOT_FOUND_ROUTE_ANCHOR =
   'A.jsx(mi,{path:"/artikel/:slug",element:A.jsx(__BDP_ARTIKEL__.ArtikelDetailPage,{})})';
 const NOT_FOUND_ROUTE_ITEM =
   ',A.jsx(mi,{path:"*",element:A.jsx(__BDP_ARTIKEL__.NotFoundPage,{})})';
+
+const COMMUNITY_ROUTE_ITEMS =
+  ',A.jsx(mi,{path:"/profil",element:A.jsx(__BDP_ARTIKEL__.ProfilPage,{})})' +
+  ',A.jsx(mi,{path:"/profil/:id",element:A.jsx(__BDP_ARTIKEL__.ProfilPage,{})})' +
+  ',A.jsx(mi,{path:"/kontribusi",element:A.jsx(__BDP_ARTIKEL__.KontribusiPage,{})})' +
+  ',A.jsx(mi,{path:"/room-chat",element:A.jsx(__BDP_ARTIKEL__.RoomChatPage,{})})' +
+  ',A.jsx(mi,{path:"/room-chat/:id",element:A.jsx(__BDP_ARTIKEL__.RoomChatPage,{})})' +
+  ',A.jsx(mi,{path:"/sorotan",element:A.jsx(__BDP_ARTIKEL__.SorotanPage,{})})';
 
 const ADMIN_ROUTE_ITEMS =
   ',A.jsx(mi,{path:"/admin",element:A.jsx(__BDP_ARTIKEL__.PengaturanPage,{})})' +
@@ -156,13 +165,44 @@ function compileArtikelModule() {
   // jsx-runtime React 19 (A.jsx) mengharapkan (type, { ...props, children }, key).
   // __bdpSafeJsx menjembatani keduanya sekaligus menormalkan props null (fragmen <>).
   return (
-    `const __BDP_ARTIKEL__=(function(A,j,wt,Oo,Ca){\n` +
+    `const __BDP_ARTIKEL__=(function(A,j,wt,Oo,Ca,A2){\n` +
     `const __bdpSafeJsx=(type,props,...children)=>{const next={...(props||{})};` +
     `if(children.length===1)next.children=children[0];` +
     `else if(children.length>1)next.children=children;` +
     `return A.jsx(type,next);};\n${compiled}\n` +
-    `return __bdp_artikel_module__;})(A,j,wt,Oo,Ca);`
+    `return __bdp_artikel_module__;})(A,j,wt,Oo,Ca,A2);`
   );
+}
+
+/** Temukan indeks akhir pemanggilan fungsi (menjaga string & kurung seimbang). */
+function findCallEnd(source, startIdx) {
+  const openIdx = source.indexOf('(', startIdx);
+  if (openIdx === -1) return -1;
+  let depth = 0;
+  let quote = '';
+  for (let i = openIdx; i < source.length; i += 1) {
+    const ch = source[i];
+    if (quote) {
+      if (ch === '\\') { i += 1; continue; }
+      if (ch === quote) quote = '';
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === '`') { quote = ch; continue; }
+    if (ch === '(') depth += 1;
+    else if (ch === ')') {
+      depth -= 1;
+      if (depth === 0) return i + 1;
+    }
+  }
+  return -1;
+}
+
+function replaceJsxCall(source, startAnchor, replacement, label) {
+  const start = typeof startAnchor === 'number' ? startAnchor : source.indexOf(startAnchor);
+  if (start < 0) throw new Error(`[build-artikel] Elemen tidak ditemukan (${label}).`);
+  const end = findCallEnd(source, start);
+  if (end === -1) throw new Error(`[build-artikel] Kurung tidak seimbang (${label}).`);
+  return source.slice(0, start) + replacement + source.slice(end);
 }
 
 function assertValidJavaScript(code) {
@@ -197,9 +237,16 @@ function main() {
     );
   }
 
-  // 2. Tambahkan item menu "Artikel" setelah "Kata Kita".
-  if (!bundle.includes(NAV_ITEM)) {
-    bundle = replaceOnce(bundle, NAV_ANCHOR, `${NAV_ANCHOR},${NAV_ITEM}`, 'Sidebar nav');
+  // 2. Letakkan menu "Artikel" di dekat bagian bawah, tepat sebelum More/About.
+  bundle = bundle
+    .split(`,${NAV_ITEM}`)
+    .join('')
+    .split(`${NAV_ITEM},`)
+    .join('');
+  if (bundle.includes(LEGACY_NAV_ANCHOR) && !bundle.includes(NAV_ANCHOR)) {
+    bundle = replaceOnce(bundle, LEGACY_NAV_ANCHOR, `${LEGACY_NAV_ANCHOR},${NAV_ITEM}`, 'Sidebar nav (legacy)');
+  } else {
+    bundle = replaceOnce(bundle, NAV_ANCHOR, `${NAV_ITEM},${NAV_ANCHOR}`, 'Sidebar nav (before More/About)');
   }
 
   // 3. Tambahkan rute /artikel dan /artikel/:slug.
@@ -219,6 +266,19 @@ function main() {
       NOT_FOUND_ROUTE_ANCHOR,
       `${NOT_FOUND_ROUTE_ANCHOR}${ADMIN_ROUTE_ITEMS}${NOT_FOUND_ROUTE_ITEM}`,
       'Admin & Wildcard routes',
+    );
+  }
+
+  // 3b-2. Dedup wildcard 404 ganda (jika ada) & tambahkan rute komunitas sebelum wildcard.
+  while (bundle.includes(`${NOT_FOUND_ROUTE_ITEM}${NOT_FOUND_ROUTE_ITEM}`)) {
+    bundle = bundle.replace(`${NOT_FOUND_ROUTE_ITEM}${NOT_FOUND_ROUTE_ITEM}`, NOT_FOUND_ROUTE_ITEM);
+  }
+  if (!bundle.includes('path:"/room-chat/:id"')) {
+    bundle = replaceOnce(
+      bundle,
+      NOT_FOUND_ROUTE_ITEM,
+      `${COMMUNITY_ROUTE_ITEMS}${NOT_FOUND_ROUTE_ITEM}`,
+      'Community routes',
     );
   }
 
@@ -256,6 +316,32 @@ function main() {
     bundle = bundle.slice(0, mkStart) + 'mk=()=>A.jsx(__BDP_ARTIKEL__.TanyaAiPage,{})' + bundle.slice(mkEnd);
   }
 
+  // 3f. Kata Kita (rk): hapus kanvas animasi background (ik), pertahankan seluruh konten halaman.
+  {
+    const rkStart = bundle.indexOf('rk=()=>');
+    if (rkStart !== -1) {
+      const canvasAnchor = 'A.jsx("div",{className:"absolute inset-0 z-0 pointer-events-none",children:A.jsx(ik,';
+      const canvasStart = bundle.indexOf(canvasAnchor, rkStart);
+      const rkEndBound = bundle.indexOf(',dk=()=>', rkStart);
+      if (canvasStart !== -1 && (rkEndBound === -1 || canvasStart < rkEndBound)) {
+        const canvasEnd = findCallEnd(bundle, canvasStart);
+        if (canvasEnd === -1) throw new Error('[build-artikel] Kurung kanvas Kata Kita tidak seimbang.');
+        // Hapus juga koma pemisah tepat setelah elemen kanvas.
+        const removeEnd = bundle[canvasEnd] === ',' ? canvasEnd + 1 : canvasEnd;
+        bundle = bundle.slice(0, canvasStart) + bundle.slice(removeEnd);
+      }
+    }
+  }
+
+  // 3g. Challenge Success (dk): ganti kartu berisi SVG jalan + node min-w-[800px] dengan gambar roadmap transparan.
+  if (!bundle.includes('__BDP_ARTIKEL__.ChallengeRoadmap')) {
+    const dkStart = bundle.indexOf('dk=()=>');
+    const cardAnchor = 'A.jsx("div",{className:"relative p-4 md:p-8 cartoon-card bg-gray-50 border-4 border-black overflow-x-auto no-scrollbar';
+    const cardStart = bundle.indexOf(cardAnchor, dkStart === -1 ? 0 : dkStart);
+    if (cardStart === -1) throw new Error('[build-artikel] Kartu Challenge Success tidak ditemukan.');
+    bundle = replaceJsxCall(bundle, cardStart, 'A.jsx(__BDP_ARTIKEL__.ChallengeRoadmap,{})', 'Challenge Success roadmap');
+  }
+
   // 4. Penanda menu aktif + tombol Masuk di header + menu Admin Panel pada sidebar (segmen uR).
   const navStart = bundle.indexOf('uR=()=>{');
   const navEnd = bundle.indexOf('fR=()=>', navStart);
@@ -265,6 +351,38 @@ function main() {
   let navSegment = patchNavbarActiveState(bundle.slice(navStart, navEnd));
   if (!navSegment.includes('__BDP_ARTIKEL__.HeaderAuth')) {
     navSegment = replaceOnce(navSegment, HEADER_MUSIC_BTN_ORIGINAL, HEADER_MUSIC_BTN_PATCHED, 'Header Masuk button');
+  }
+  // Header: datar tanpa kartu di paling atas (scrollY=0), berubah menjadi kartu transparan saat di-scroll.
+  if (!navSegment.includes('__bdpScrolled')) {
+    navSegment = replaceOnce(
+      navSegment,
+      'uR=()=>{const{pathname:__bdpPathname}=Ca(),',
+      'uR=()=>{const{pathname:__bdpPathname}=Ca(),[__bdpScrolled,__bdpSetScrolled]=j.useState(()=>typeof window<"u"&&window.scrollY>24),',
+      'Header scroll state',
+    );
+    navSegment = replaceOnce(
+      navSegment,
+      'return j.useEffect(()=>{const h=d=>{c.current',
+      'return j.useEffect(()=>{if(typeof window>"u")return;const __onScroll=()=>__bdpSetScrolled(window.scrollY>24);__onScroll();window.addEventListener("scroll",__onScroll,{passive:!0});return()=>window.removeEventListener("scroll",__onScroll)},[]),' +
+        'j.useEffect(()=>{const h=d=>{c.current',
+      'Header scroll effect',
+    );
+  }
+  if (navSegment.includes('className:"sticky top-0 z-50 bg-white border-b-2 border-gray-200 px-4 py-2 md:py-4 shadow-sm"')) {
+    navSegment = replaceOnce(
+      navSegment,
+      'className:"sticky top-0 z-50 bg-white border-b-2 border-gray-200 px-4 py-2 md:py-4 shadow-sm"',
+      'className:"bdp-site-header sticky top-0 z-50 px-4 py-2 md:py-3 "+(__bdpScrolled?"bdp-header-scrolled":"bdp-header-top")+(!__bdpScrolled&&__bdpPathname==="/kata-kita"?" is-on-dark":"")',
+      'Header dynamic className',
+    );
+  }
+  if (navSegment.includes('className:"p-4 overflow-y-auto h-[calc(100%-80px)] no-scrollbar"')) {
+    navSegment = replaceOnce(
+      navSegment,
+      'className:"p-4 overflow-y-auto h-[calc(100%-80px)] no-scrollbar"',
+      'className:"bdp-sidemenu-nav p-4 overflow-y-auto h-[calc(100%-80px)] no-scrollbar"',
+      'Sidemenu bottom spacing class',
+    );
   }
   if (!navSegment.includes('__BDP_ARTIKEL__.AdminNavItems')) {
     navSegment = replaceOnce(

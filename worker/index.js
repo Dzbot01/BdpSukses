@@ -14,6 +14,12 @@ import catalog from '../shared/asset-catalog.json' with { type: 'json' };
 const DEFAULT_SUPABASE_URL = 'https://bsfiluespnzvrsdzkipj.supabase.co';
 const DEFAULT_ADMIN_EMAIL = 'servindo342@gmail.com';
 const STORAGE_BUCKET = 'article-media';
+const USER_STORAGE_BUCKET = 'user-media';
+const PORTAL_LOGO_URL = '/assets/portal/logo-smk-globin.png';
+const COM_DOMAIN_AMOUNT = 3111;
+
+const DEFAULT_DEVELOPER_NOTE =
+  'Terima kasih sudah menjadi bagian dari perjalanan BDP 2023–2026. Kontribusi teman-teman membantu biaya perpanjangan domain, server, dan pengembangan fitur portal kelas (Room Chat, Sorotan, Artikel, hingga arsip kenangan kita). Pilih opini domain di bawah — setiap dukungan sangat berarti agar rumah digital kita tetap hidup!';
 
 // ============================================================================
 // Utilitas umum
@@ -325,37 +331,66 @@ export async function getSessionUser(request, env) {
   const isPrimaryAdmin = email === cfg.adminEmail;
   let dbRole = 'user';
   let status = 'active';
+  let prof = null;
   try {
-    const rows = await sbFetch(cfg, `/rest/v1/profiles?id=eq.${encodeURIComponent(authUser.id)}&select=role,status&limit=1`, {
-      token: accessToken,
-      useService: Boolean(cfg.secretKey),
-    });
+    const rows = await sbFetch(
+      cfg,
+      `/rest/v1/profiles?id=eq.${encodeURIComponent(authUser.id)}&select=role,status,full_name,avatar_url,headline,bio,occupation,banner_url,links,profile_customized,can_write,can_edit,can_upload&limit=1`,
+      {
+        token: accessToken,
+        useService: Boolean(cfg.secretKey),
+      },
+    );
     if (Array.isArray(rows) && rows[0]) {
-      if (rows[0].role === 'admin') dbRole = 'admin';
-      if (rows[0].status) status = rows[0].status;
+      prof = rows[0];
+      if (prof.role === 'admin') dbRole = 'admin';
+      if (prof.status) status = prof.status;
     }
   } catch {
-    // Tabel belum dimigrasi: tetap izinkan admin utama berdasarkan email terverifikasi Supabase.
+    // Kolom/tabel belum dimigrasi: tetap izinkan admin utama berdasarkan email terverifikasi Supabase.
   }
 
   const role = isPrimaryAdmin || dbRole === 'admin' ? 'admin' : 'user';
+  const isAdmin = role === 'admin';
+  const active = status !== 'suspended';
+  const canWrite = isAdmin || (active && Boolean(prof?.can_write));
+  const canEdit = isAdmin || (active && Boolean(prof?.can_edit));
+  const canUpload = isAdmin || (active && Boolean(prof?.can_upload));
   const meta = authUser.user_metadata || {};
+  const googleName = meta.full_name || meta.name || (authUser.email || '').split('@')[0];
+  const googleAvatar = meta.avatar_url || meta.picture || '';
+  const useCustomIdentity = Boolean(prof?.profile_customized);
+
   return {
     user: {
       id: authUser.id,
       email: authUser.email || '',
-      name: meta.full_name || meta.name || (authUser.email || '').split('@')[0],
-      avatar: meta.avatar_url || meta.picture || '',
+      name: (useCustomIdentity && prof?.full_name) || prof?.full_name || googleName,
+      avatar: (useCustomIdentity ? prof?.avatar_url : prof?.avatar_url || googleAvatar) || googleAvatar || '',
       role,
       isPrimaryAdmin,
       status,
+      permissions: {
+        canWrite,
+        canEdit,
+        canUpload,
+        hasAny: isAdmin || canWrite || canEdit || canUpload,
+      },
+      profile: {
+        headline: prof?.headline || '',
+        bio: prof?.bio || '',
+        occupation: prof?.occupation || '',
+        bannerUrl: prof?.banner_url || '',
+        links: Array.isArray(prof?.links) ? prof.links : [],
+        customized: useCustomIdentity,
+      },
     },
     accessToken,
     setCookies,
   };
 }
 
-async function requireAdmin(request, env) {
+async function requireUser(request, env) {
   const session = await getSessionUser(request, env);
   if (!session?.user) {
     return { error: json({ error: 'Silakan masuk terlebih dahulu.', code: 'UNAUTHENTICATED' }, 401) };
@@ -363,10 +398,35 @@ async function requireAdmin(request, env) {
   if (session.user.status === 'suspended') {
     return { error: json({ error: 'Akun Anda dinonaktifkan oleh admin.', code: 'SUSPENDED' }, 403) };
   }
-  if (session.user.role !== 'admin') {
+  return { session };
+}
+
+const PERMISSION_LABELS = {
+  canWrite: 'izin menulis',
+  canEdit: 'izin mengedit',
+  canUpload: 'izin Upload',
+  hasAny: 'minimal satu izin (menulis / mengedit / Upload) dari admin',
+};
+
+async function requirePermission(request, env, keys) {
+  const guard = await requireUser(request, env);
+  if (guard.error) return guard;
+  const list = Array.isArray(keys) ? keys : [keys];
+  const perms = guard.session.user.permissions || {};
+  if (!list.some((k) => perms[k])) {
+    const label = list.map((k) => PERMISSION_LABELS[k] || k).join(' atau ');
+    return { error: json({ error: `Akun Anda memerlukan ${label}. Minta admin mengaktifkannya di menu Data User.`, code: 'FORBIDDEN' }, 403) };
+  }
+  return guard;
+}
+
+async function requireAdmin(request, env) {
+  const guard = await requireUser(request, env);
+  if (guard.error) return guard;
+  if (guard.session.user.role !== 'admin') {
     return { error: json({ error: 'Akses khusus admin.', code: 'FORBIDDEN' }, 403) };
   }
-  return { session };
+  return guard;
 }
 
 // ============================================================================
@@ -383,7 +443,7 @@ const DEFAULT_SETTINGS = {
     greeting: 'Halo! Aku adalah AI Asisten BDP 2023-2026. Ada yang bisa aku bantu? Kamu bisa menanyakan sesuatu seperti berapa total member disini? Hingga hal kecil Seperti Siapa nama Ibu kantin disana',
     placeholder: 'Tulis pesan...',
     accentColor: '#2563eb',
-    avatarUrl: 'https://cdn.phototourl.com/free/2026-04-23-7c5b3087-d424-412c-83d9-43f7388cabf9.jpg',
+    avatarUrl: PORTAL_LOGO_URL,
     systemPrompt: '',
     endpoint: 'https://api.siputzx.my.id/api/ai/glm47flash',
     temperature: 0.7,
@@ -392,6 +452,10 @@ const DEFAULT_SETTINGS = {
       'Siapa saja guru produktif BDP?',
       'Apa saja tempat PKL jurusan BDP?',
     ],
+  },
+  kontribusi: {
+    bannerUrl: '',
+    developerNote: DEFAULT_DEVELOPER_NOTE,
   },
 };
 
@@ -423,11 +487,17 @@ async function loadPublicConfig(cfg) {
   if (!cfg.configured) return { configured: false, googleEnabled: false, ...settings, assets: overrides };
 
   try {
-    const rows = await sbFetch(cfg, '/rest/v1/site_settings?key=in.(music,ai_modal,branding)&select=key,value');
+    const rows = await sbFetch(cfg, '/rest/v1/site_settings?key=in.(music,ai_modal,branding,kontribusi)&select=key,value');
     for (const row of rows || []) {
       if (row.key === 'music' && row.value) settings.music = { ...settings.music, ...row.value };
-      if (row.key === 'ai_modal' && row.value) settings.ai_modal = { ...settings.ai_modal, ...row.value };
+      if (row.key === 'ai_modal' && row.value) {
+        settings.ai_modal = { ...settings.ai_modal, ...row.value };
+        if (row.value.avatarUrl === 'https://cdn.phototourl.com/free/2026-04-23-7c5b3087-d424-412c-83d9-43f7388cabf9.jpg') {
+          settings.ai_modal.avatarUrl = PORTAL_LOGO_URL;
+        }
+      }
       if (row.key === 'branding' && row.value) settings.branding = row.value;
+      if (row.key === 'kontribusi' && row.value) settings.kontribusi = { ...settings.kontribusi, ...row.value };
     }
   } catch (err) {
     if (!isMissingTableError(err)) console.warn('[config] site_settings:', err.message);
@@ -598,15 +668,29 @@ async function handleAuthCallback(request, env) {
   if (email === cfg.adminEmail) profileRow.role = 'admin';
 
   try {
-    // Jika memakai publishable key + user token tanpa secret key, RLS mengizinkan user meng-upsert profilnya sendiri.
-    // Bila memakai secret key, pertahankan role yang sudah ada kecuali email admin utama.
-    await sbFetch(cfg, '/rest/v1/profiles?on_conflict=id', {
-      method: 'POST',
-      body: profileRow,
-      token: tokenData.access_token,
-      useService: email === cfg.adminEmail && Boolean(cfg.secretKey),
-      prefer: 'resolution=merge-duplicates,return=minimal',
-    });
+    // Jangan menimpa nama/foto yang sudah disunting sendiri oleh user di halaman Profil.
+    const existing = await sbFetch(
+      cfg,
+      `/rest/v1/profiles?id=eq.${encodeURIComponent(u.id)}&select=id,profile_customized&limit=1`,
+      { token: tokenData.access_token, useService: Boolean(cfg.secretKey) },
+    ).catch(() => []);
+    if (existing?.[0]?.profile_customized) {
+      await sbFetch(cfg, `/rest/v1/profiles?id=eq.${encodeURIComponent(u.id)}`, {
+        method: 'PATCH',
+        body: { last_sign_in_at: profileRow.last_sign_in_at, updated_at: profileRow.updated_at },
+        token: tokenData.access_token,
+        useService: Boolean(cfg.secretKey),
+        prefer: 'return=minimal',
+      });
+    } else {
+      await sbFetch(cfg, '/rest/v1/profiles?on_conflict=id', {
+        method: 'POST',
+        body: profileRow,
+        token: tokenData.access_token,
+        useService: email === cfg.adminEmail && Boolean(cfg.secretKey),
+        prefer: 'resolution=merge-duplicates,return=minimal',
+      });
+    }
   } catch (err) {
     console.warn('[auth/callback] upsert profile:', err.message);
   }
@@ -630,8 +714,12 @@ async function handleArticles(request, env, pathname) {
       const slug = decodeURIComponent(slugMatch[1]);
       const session = await getSessionUser(request, env);
       const isAdmin = session?.user?.role === 'admin';
-      const filter = isAdmin ? `slug=eq.${encodeURIComponent(slug)}` : `slug=eq.${encodeURIComponent(slug)}&status=eq.published`;
+      const uid = session?.user?.id || '';
+      const filter = isAdmin
+        ? `slug=eq.${encodeURIComponent(slug)}`
+        : `slug=eq.${encodeURIComponent(slug)}&or=(status.eq.published${uid ? `,author_id.eq.${encodeURIComponent(uid)}` : ''})`;
       const rows = await sbFetch(cfg, `/rest/v1/articles?${filter}&select=*&limit=1`, {
+        token: session?.accessToken,
         useService: isAdmin && Boolean(cfg.secretKey),
       });
       const headers = new Headers({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -641,18 +729,22 @@ async function handleArticles(request, env, pathname) {
     const reqUrl = new URL(request.url);
     const wantAll = reqUrl.searchParams.get('all') === '1';
     let isAdmin = false;
+    let authorFilter = '';
     let setCookies = [];
+    let userToken;
     if (wantAll) {
-      const guard = await requireAdmin(request, env);
+      const guard = await requirePermission(request, env, ['canWrite', 'canEdit']);
       if (guard.error) return guard.error;
-      isAdmin = true;
+      isAdmin = guard.session.user.role === 'admin';
+      if (!isAdmin) authorFilter = `&author_id=eq.${encodeURIComponent(guard.session.user.id)}`;
+      userToken = guard.session.accessToken;
       setCookies = guard.session.setCookies || [];
     }
-    const statusFilter = isAdmin ? '' : '&status=eq.published';
+    const statusFilter = isAdmin || wantAll ? '' : '&status=eq.published';
     const rows = await sbFetch(
       cfg,
-      `/rest/v1/articles?select=*${statusFilter}&order=is_featured.desc,published_at.desc.nullslast,created_at.desc&limit=500`,
-      { useService: isAdmin && Boolean(cfg.secretKey) },
+      `/rest/v1/articles?select=*${statusFilter}${authorFilter}&order=is_featured.desc,published_at.desc.nullslast,created_at.desc&limit=500`,
+      { token: userToken, useService: isAdmin && Boolean(cfg.secretKey) },
     );
     const headers = new Headers({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
     if (setCookies.length) appendCookies(headers, setCookies);
@@ -662,12 +754,14 @@ async function handleArticles(request, env, pathname) {
     });
   }
 
-  // Tulis / ubah / hapus artikel — khusus admin.
-  const guard = await requireAdmin(request, env);
+  // Tulis / ubah / hapus artikel — admin, atau user dengan izin menulis / mengedit.
+  const neededPerm = request.method === 'POST' || request.method === 'DELETE' ? ['canWrite'] : ['canWrite', 'canEdit'];
+  const guard = await requirePermission(request, env, neededPerm);
   if (guard.error) return guard.error;
   if (!cfg.configured) return json({ error: 'Supabase belum dikonfigurasi di Cloudflare Secrets.', code: 'NOT_CONFIGURED' }, 503);
   const { session } = guard;
-  const useService = Boolean(cfg.secretKey);
+  const isAdminUser = session.user.role === 'admin';
+  const useService = isAdminUser && Boolean(cfg.secretKey);
   const writerOpts = { token: session.accessToken, useService };
 
   if (request.method === 'POST') {
@@ -695,7 +789,7 @@ async function handleArticles(request, env, pathname) {
       excerpt: String(body.excerpt || textExcerptFromHtml(cleanHtml)).slice(0, 500),
       category: String(body.category || 'Umum').trim().slice(0, 80),
       tags: Array.isArray(body.tags) ? body.tags.map((t) => String(t).slice(0, 40)).slice(0, 12) : [],
-      author_name: String(body.author || session.user.name || 'Admin BDP').slice(0, 120),
+      author_name: String(isAdminUser ? (body.author || session.user.name || 'Admin BDP') : session.user.name).slice(0, 120),
       author_id: session.user.id,
       thumbnail_url: body.image || '',
       thumbnail_alt: String(body.imageAlt || body.title).slice(0, 300),
@@ -705,7 +799,7 @@ async function handleArticles(request, env, pathname) {
       content_html: cleanHtml,
       content_blocks: body.contentFormat === 'blocks' && Array.isArray(body.blocks) ? body.blocks : [],
       status,
-      is_featured: Boolean(body.featured),
+      is_featured: isAdminUser && Boolean(body.featured),
       published_at: status === 'published' ? (body.publishedAt || now) : null,
     };
     if (row.is_featured) {
@@ -727,8 +821,13 @@ async function handleArticles(request, env, pathname) {
     if (body.contentFormat !== 'blocks' && !textExcerptFromHtml(cleanHtml, 10)) {
       return json({ error: 'Isi artikel tidak boleh kosong.' }, 400);
     }
-    const existingRows = await sbFetch(cfg, `/rest/v1/articles?id=eq.${encodeURIComponent(id)}&select=*&limit=1`, writerOpts);
+    const lookupOpts = isAdminUser ? writerOpts : { useService: Boolean(cfg.secretKey), token: session.accessToken };
+    const existingRows = await sbFetch(cfg, `/rest/v1/articles?id=eq.${encodeURIComponent(id)}&select=*&limit=1`, lookupOpts);
     const prev = existingRows?.[0];
+    if (!prev) return json({ error: 'Artikel tidak ditemukan.' }, 404);
+    if (!isAdminUser && prev.author_id !== session.user.id) {
+      return json({ error: 'Anda hanya dapat mengedit artikel yang Anda tulis sendiri.', code: 'FORBIDDEN' }, 403);
+    }
     if (prev) {
       try {
         await sbFetch(cfg, '/rest/v1/article_revisions', {
@@ -768,7 +867,12 @@ async function handleArticles(request, env, pathname) {
       updated_at: now,
       ...(status === 'published' && !prev?.published_at ? { published_at: now } : {}),
     };
-    if (patch.is_featured) {
+    if (!isAdminUser) {
+      patch.is_featured = Boolean(prev.is_featured);
+      patch.author_id = session.user.id;
+      patch.author_name = String(session.user.name || prev.author_name || '').slice(0, 120);
+    }
+    if (patch.is_featured && isAdminUser) {
       await sbFetch(cfg, `/rest/v1/articles?id=neq.${encodeURIComponent(id)}&is_featured=eq.true`, {
         ...writerOpts, method: 'PATCH', body: { is_featured: false, updated_at: now },
       });
@@ -776,15 +880,23 @@ async function handleArticles(request, env, pathname) {
     const updated = await sbFetch(cfg, `/rest/v1/articles?id=eq.${encodeURIComponent(id)}&select=*`, {
       ...writerOpts, method: 'PATCH', body: patch, prefer: 'return=representation',
     });
-    if (!updated?.length) return json({ error: 'Artikel tidak ditemukan.' }, 404);
+    if (!updated?.length) return json({ error: 'Artikel tidak ditemukan atau Anda tidak memiliki izin mengubahnya.' }, 404);
     return json({ ok: true, item: mapDbArticle(updated[0]) });
   }
 
   if (request.method === 'DELETE') {
+    if (!isAdminUser) {
+      const ownRows = await sbFetch(cfg, `/rest/v1/articles?id=eq.${encodeURIComponent(id)}&select=id,author_id&limit=1`, {
+        token: session.accessToken, useService: Boolean(cfg.secretKey),
+      });
+      if (!ownRows?.[0] || ownRows[0].author_id !== session.user.id) {
+        return json({ error: 'Anda hanya dapat menghapus artikel milik Anda sendiri.', code: 'FORBIDDEN' }, 403);
+      }
+    }
     // Soft-delete untuk slug bawaan (bundled) agar bisa disembunyikan dari daftar publik,
-    // hard-delete untuk artikel buatan admin.
+    // hard-delete untuk artikel buatan admin/penulis.
     const reqUrl = new URL(request.url);
-    if (reqUrl.searchParams.get('mode') === 'archive') {
+    if (isAdminUser && reqUrl.searchParams.get('mode') === 'archive') {
       await sbFetch(cfg, `/rest/v1/articles?id=eq.${encodeURIComponent(id)}`, {
         ...writerOpts, method: 'PATCH', body: { status: 'archived', is_featured: false, updated_at: new Date().toISOString() },
       });
@@ -880,7 +992,7 @@ async function handleAdminSettings(request, env) {
 
   if (request.method === 'GET') {
     const pub = await loadPublicConfig(cfg);
-    return json({ music: pub.music, ai_modal: pub.ai_modal });
+    return json({ music: pub.music, ai_modal: pub.ai_modal, kontribusi: pub.kontribusi });
   }
 
   if (request.method === 'PUT') {
@@ -914,6 +1026,38 @@ async function handleAdminSettings(request, env) {
       };
       rows.push({ key: 'ai_modal', value, updated_by: guard.session.user.id, updated_at: now });
     }
+    if (body.kontribusi) {
+      const prevPub = await loadPublicConfig(cfg);
+      const value = {
+        bannerUrl: '',
+        developerNote: String(body.kontribusi.developerNote ?? prevPub.kontribusi?.developerNote ?? DEFAULT_DEVELOPER_NOTE).slice(0, 4000),
+      };
+      if (body.kontribusi.bannerUrl !== undefined && body.kontribusi.bannerUrl !== '') {
+        if (!isValidMediaUrl(body.kontribusi.bannerUrl)) return json({ error: 'URL banner kontribusi tidak valid.' }, 400);
+        const bannerDef = catalog.items.find((i) => i.slotKey === 'kontribusi.banner');
+        if (body.kontribusi.bannerUrl === bannerDef?.defaultUrl) {
+          await sbFetch(cfg, '/rest/v1/asset_overrides?slot_key=eq.kontribusi.banner', { ...opts, method: 'DELETE', prefer: 'return=minimal' }).catch(() => {});
+        } else {
+          await sbFetch(cfg, '/rest/v1/asset_overrides?on_conflict=slot_key', {
+            ...opts,
+            method: 'POST',
+            body: {
+              slot_key: 'kontribusi.banner',
+              page: 'kontribusi',
+              section: bannerDef?.section || '',
+              title: bannerDef?.title || 'Banner Kontribusi',
+              default_url: bannerDef?.defaultUrl || '',
+              url: body.kontribusi.bannerUrl,
+              alt: bannerDef?.alt || 'Banner Kontribusi',
+              updated_by: guard.session.user.id,
+              updated_at: now,
+            },
+            prefer: 'resolution=merge-duplicates,return=minimal',
+          });
+        }
+      }
+      rows.push({ key: 'kontribusi', value, updated_by: guard.session.user.id, updated_at: now });
+    }
     if (!rows.length) return json({ error: 'Tidak ada pengaturan yang dikirim.' }, 400);
     await sbFetch(cfg, '/rest/v1/site_settings?on_conflict=key', {
       ...opts, method: 'POST', body: rows, prefer: 'resolution=merge-duplicates,return=minimal',
@@ -945,7 +1089,7 @@ async function handleAdminUsers(request, env, pathname) {
     const from = (page - 1) * perPage;
     const res = await sbFetch(
       cfg,
-      `/rest/v1/profiles?select=id,email,full_name,avatar_url,role,status,last_sign_in_at,created_at,updated_at${query}&order=last_sign_in_at.desc.nullslast,created_at.desc&offset=${from}&limit=${perPage}`,
+      `/rest/v1/profiles?select=id,email,full_name,avatar_url,role,status,headline,occupation,can_write,can_edit,can_upload,permissions_updated_at,last_sign_in_at,created_at,updated_at${query}&order=last_sign_in_at.desc.nullslast,created_at.desc&offset=${from}&limit=${perPage}`,
       { ...opts, prefer: 'count=exact', raw: true },
     );
     if (!res.ok) {
@@ -958,7 +1102,7 @@ async function handleAdminUsers(request, env, pathname) {
 
     // Statistik & jumlah artikel per penulis.
     const [allProfiles, articleCounts] = await Promise.all([
-      sbFetch(cfg, '/rest/v1/profiles?select=role,status,last_sign_in_at&limit=5000', opts).catch(() => []),
+      sbFetch(cfg, '/rest/v1/profiles?select=role,status,last_sign_in_at,can_write,can_edit,can_upload&limit=5000', opts).catch(() => []),
       sbFetch(cfg, '/rest/v1/articles?select=author_id&limit=5000', opts).catch(() => []),
     ]);
     const countByAuthor = {};
@@ -970,6 +1114,7 @@ async function handleAdminUsers(request, env, pathname) {
       totalUsers: (allProfiles || []).length,
       totalAdmins: (allProfiles || []).filter((p) => p.role === 'admin').length,
       activeLast7Days: (allProfiles || []).filter((p) => p.last_sign_in_at && new Date(p.last_sign_in_at).getTime() >= weekAgo).length,
+      permittedUsers: (allProfiles || []).filter((p) => p.role === 'admin' || p.can_write || p.can_edit || p.can_upload).length,
     };
 
     const items = users.map((u) => ({
@@ -989,18 +1134,26 @@ async function handleAdminUsers(request, env, pathname) {
     const rows = await sbFetch(cfg, `/rest/v1/profiles?id=eq.${encodeURIComponent(targetId)}&select=id,email,role,status&limit=1`, opts);
     const target = rows?.[0];
     if (!target) return json({ error: 'User tidak ditemukan.' }, 404);
-    if (normalizeEmail(target.email) === cfg.adminEmail) {
+    const isPrimaryTarget = normalizeEmail(target.email) === cfg.adminEmail;
+    if (isPrimaryTarget && (body.role !== undefined || body.status !== undefined)) {
       return json({ error: 'Role & status admin utama tidak dapat diubah.' }, 400);
     }
     const patch = { updated_at: new Date().toISOString() };
-    if (body.role !== undefined) {
+    if (!isPrimaryTarget && body.role !== undefined) {
       if (!['admin', 'user'].includes(body.role)) return json({ error: 'Role tidak valid.' }, 400);
       patch.role = body.role;
     }
-    if (body.status !== undefined) {
+    if (!isPrimaryTarget && body.status !== undefined) {
       if (!['active', 'suspended'].includes(body.status)) return json({ error: 'Status tidak valid.' }, 400);
       patch.status = body.status;
     }
+    for (const [clientKey, col] of [['canWrite', 'can_write'], ['canEdit', 'can_edit'], ['canUpload', 'can_upload']]) {
+      if (body[clientKey] !== undefined) {
+        if (typeof body[clientKey] !== 'boolean') return json({ error: `Nilai ${clientKey} harus boolean.` }, 400);
+        patch[col] = body[clientKey];
+      }
+    }
+    if (Object.keys(patch).length === 1) return json({ error: 'Tidak ada perubahan yang dikirim.' }, 400);
     const updated = await sbFetch(cfg, `/rest/v1/profiles?id=eq.${encodeURIComponent(targetId)}&select=*`, {
       ...opts, method: 'PATCH', body: patch, prefer: 'return=representation',
     });
@@ -1038,6 +1191,652 @@ async function handleAdminUpload(request, env) {
     return json({ error: `Gagal mengunggah ke Supabase Storage: ${err.message || err.error || res.status}. Pastikan bucket "${STORAGE_BUCKET}" sudah dibuat (lihat migrasi SQL).` }, res.status);
   }
   return json({ ok: true, url: `${cfg.url}/storage/v1/object/public/${STORAGE_BUCKET}/${filePath}` }, 201);
+}
+
+// ============================================================================
+// Komunitas: Profil, Upload Pengguna, Kontribusi QRIS, Room Chat & Sorotan
+// ============================================================================
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function mapRpcError(err) {
+  const sqlState = err?.details?.code || '';
+  const statusMap = { '28P01': 403, '42501': 403, P0002: 404, 23505: 409, 22023: 400, P0001: 400, 23514: 400 };
+  const status = statusMap[sqlState] || (Number(err.status) >= 400 && Number(err.status) < 500 ? Number(err.status) : 400);
+  return json({ error: err?.message || 'Permintaan ditolak oleh database.', code: sqlState || 'RPC_ERROR' }, status);
+}
+
+async function sbRpc(cfg, fn, args, token) {
+  return sbFetch(cfg, `/rest/v1/rpc/${fn}`, { method: 'POST', body: args, token });
+}
+
+function mapPublicProfile(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    name: row.full_name || 'Anggota BDP',
+    avatar: row.avatar_url || '',
+    headline: row.headline || '',
+    bio: row.bio || '',
+    occupation: row.occupation || '',
+    bannerUrl: row.banner_url || '',
+    links: Array.isArray(row.links) ? row.links : [],
+    updatedAt: row.updated_at || null,
+  };
+}
+
+async function loadPublicProfilesMap(cfg, ids) {
+  const unique = [...new Set((ids || []).filter((id) => UUID_RE.test(String(id))))];
+  if (!unique.length) return new Map();
+  const rows = await sbFetch(cfg, `/rest/v1/public_profiles?id=in.(${unique.join(',')})&select=*`).catch(() => []);
+  return new Map((rows || []).map((r) => [r.id, mapPublicProfile(r)]));
+}
+
+function sanitizeLinksInput(raw) {
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  for (const item of raw.slice(0, 12)) {
+    const label = String(item?.label || '').trim().slice(0, 80);
+    const url = String(item?.url || '').trim().slice(0, 500);
+    if (!label && !url) continue;
+    if (!label || !/^https?:\/\/[^\s]+$/i.test(url)) {
+      const err = new Error('Setiap tautan wajib memiliki label dan URL yang diawali https:// atau http://.');
+      err.status = 400;
+      throw err;
+    }
+    out.push({ id: String(item?.id || `link-${out.length + 1}`).slice(0, 64), label, url });
+  }
+  return out;
+}
+
+async function handleProfile(request, env) {
+  const cfg = getConfig(env);
+  if (!cfg.configured) return json({ error: 'Supabase belum dikonfigurasi.', code: 'NOT_CONFIGURED' }, 503);
+  const reqUrl = new URL(request.url);
+  const targetId = reqUrl.searchParams.get('id') || '';
+
+  if (request.method === 'GET' && targetId) {
+    if (!UUID_RE.test(targetId)) return json({ error: 'ID profil tidak valid.' }, 400);
+    const rows = await sbFetch(cfg, `/rest/v1/public_profiles?id=eq.${encodeURIComponent(targetId)}&select=*&limit=1`);
+    if (!rows?.length) return json({ error: 'Profil tidak ditemukan.' }, 404);
+    return json({ profile: mapPublicProfile(rows[0]) });
+  }
+
+  const guard = await requireUser(request, env);
+  if (guard.error) return guard.error;
+  const { session } = guard;
+  const uid = session.user.id;
+
+  if (request.method === 'GET') {
+    return json({
+      profile: {
+        id: uid,
+        email: session.user.email,
+        name: session.user.name,
+        avatar: session.user.avatar,
+        ...(session.user.profile || {}),
+      },
+      permissions: session.user.permissions,
+      role: session.user.role,
+    });
+  }
+
+  if (request.method === 'PUT' || request.method === 'PATCH') {
+    const body = await readJsonBody(request);
+    const name = String(body.name ?? '').trim();
+    if (name.length < 1 || name.length > 120) return json({ error: 'Nama wajib diisi (1–120 karakter).' }, 400);
+    const avatar = String(body.avatar ?? '').trim();
+    const banner = String(body.bannerUrl ?? '').trim();
+    if (!isValidMediaUrl(avatar)) return json({ error: 'URL foto profil tidak valid.' }, 400);
+    if (!isValidMediaUrl(banner)) return json({ error: 'URL banner tidak valid.' }, 400);
+    const links = sanitizeLinksInput(body.links);
+    const patch = {
+      full_name: name,
+      avatar_url: avatar,
+      banner_url: banner,
+      headline: String(body.headline ?? '').trim().slice(0, 160),
+      bio: String(body.bio ?? '').slice(0, 2000),
+      occupation: String(body.occupation ?? '').trim().slice(0, 120),
+      links,
+      profile_customized: true,
+      updated_at: new Date().toISOString(),
+    };
+    const updated = await sbFetch(cfg, `/rest/v1/profiles?id=eq.${encodeURIComponent(uid)}&select=*`, {
+      method: 'PATCH',
+      body: patch,
+      token: session.accessToken,
+      prefer: 'return=representation',
+    });
+    if (!updated?.length) return json({ error: 'Profil tidak ditemukan. Silakan keluar lalu masuk kembali.' }, 404);
+    const p = updated[0];
+    return json({
+      ok: true,
+      profile: {
+        ...mapPublicProfile(p),
+        email: session.user.email,
+        customized: Boolean(p.profile_customized),
+      },
+    });
+  }
+
+  return json({ error: 'Metode tidak diizinkan.' }, 405);
+}
+
+async function handleUserUpload(request, env) {
+  const cfg = getConfig(env);
+  if (!cfg.configured) return json({ error: 'Supabase belum dikonfigurasi.', code: 'NOT_CONFIGURED' }, 503);
+  const guard = await requireUser(request, env);
+  if (guard.error) return guard.error;
+  const { session } = guard;
+  const body = await readJsonBody(request, 14_000_000);
+  const context = body.context === 'content' ? 'content' : 'profile';
+
+  if (context === 'content' && !session.user.permissions?.canUpload) {
+    return json({ error: 'Anda memerlukan izin Upload dari admin untuk mengunggah media konten. Anda tetap dapat menempelkan tautan https:// eksternal.', code: 'FORBIDDEN' }, 403);
+  }
+
+  const dataUrl = String(body.dataUrl || '');
+  const profileRe = /^data:(image\/(?:png|jpe?g|webp|gif));base64,([a-zA-Z0-9+/=\s]+)$/;
+  const contentRe = /^data:((?:image\/(?:png|jpe?g|webp|gif)|video\/(?:mp4|webm)));base64,([a-zA-Z0-9+/=\s]+)$/;
+  const m = dataUrl.match(context === 'profile' ? profileRe : contentRe);
+  if (!m) {
+    return json({ error: context === 'profile' ? 'Foto profil/banner harus berupa gambar PNG, JPG, WebP, atau GIF.' : 'File harus berupa gambar (PNG/JPG/WebP/GIF) atau video (MP4/WebM).' }, 400);
+  }
+  const mime = m[1].toLowerCase();
+  const isVideo = mime.startsWith('video/');
+  const maxBytes = isVideo ? 9 * 1024 * 1024 : 4 * 1024 * 1024;
+  const bytes = Uint8Array.from(atob(m[2].replace(/\s+/g, '')), (c) => c.charCodeAt(0));
+  if (bytes.byteLength > maxBytes) {
+    return json({ error: `Ukuran ${isVideo ? 'video maksimal 9 MB' : 'gambar maksimal 4 MB'}.` }, 413);
+  }
+
+  const extMap = { 'image/jpeg': 'jpg', 'image/jpg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'video/mp4': 'mp4', 'video/webm': 'webm' };
+  const ext = extMap[mime] || 'bin';
+  const filePath = `${session.user.id}/${context}/${Date.now()}-${base64UrlEncode(crypto.getRandomValues(new Uint8Array(6)))}.${ext}`;
+
+  // Unggah memakai JWT user agar RLS storage (folder wajib <uid>/...) ikut terverifikasi di sisi database.
+  let res = await fetch(`${cfg.url}/storage/v1/object/${USER_STORAGE_BUCKET}/${filePath}`, {
+    method: 'POST',
+    headers: { apikey: cfg.publishableKey, Authorization: `Bearer ${session.accessToken}`, 'Content-Type': mime, 'x-upsert': 'false' },
+    body: bytes,
+  });
+  if (!res.ok && cfg.secretKey) {
+    res = await fetch(`${cfg.url}/storage/v1/object/${USER_STORAGE_BUCKET}/${filePath}`, {
+      method: 'POST',
+      headers: { apikey: cfg.secretKey, Authorization: `Bearer ${cfg.secretKey}`, 'Content-Type': mime, 'x-upsert': 'false' },
+      body: bytes,
+    });
+  }
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    return json({ error: `Gagal mengunggah media: ${err.message || err.error || res.status}. Pastikan migrasi storage user-media telah dijalankan.` }, res.status >= 400 && res.status < 500 ? res.status : 502);
+  }
+  return json({ ok: true, url: `${cfg.url}/storage/v1/object/public/${USER_STORAGE_BUCKET}/${filePath}` }, 201);
+}
+
+function mapContribution(row, profileMap) {
+  return {
+    id: row.id,
+    userId: row.user_id,
+    donorName: row.donor_name,
+    domainChoice: row.domain_choice,
+    amount: row.amount,
+    note: row.note || '',
+    status: row.status,
+    confirmedAt: row.confirmed_at || null,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    user: profileMap?.get(row.user_id) || null,
+  };
+}
+
+async function handleContributions(request, env, pathname) {
+  const cfg = getConfig(env);
+  if (!cfg.configured) return json({ error: 'Supabase belum dikonfigurasi.', code: 'NOT_CONFIGURED' }, 503);
+  const itemMatch = pathname.match(/^\/api\/contributions\/([^/]+)$/);
+
+  if (request.method === 'GET' && !itemMatch) {
+    const reqUrl = new URL(request.url);
+    const session = await getSessionUser(request, env);
+    const isAdmin = session?.user?.role === 'admin' && session.user.status !== 'suspended';
+
+    const [wallRows, statsRows] = await Promise.all([
+      sbFetch(cfg, '/rest/v1/contribution_wall?select=donor_name,domain_choice,confirmed_at&limit=100').catch(() => []),
+      sbFetch(cfg, '/rest/v1/contribution_stats?select=*&limit=1').catch(() => []),
+    ]);
+    const wall = (wallRows || []).map((r) => ({
+      donorName: r.donor_name,
+      domainChoice: r.domain_choice,
+      confirmedAt: r.confirmed_at,
+    }));
+    const fallbackStats = {
+      total: wall.length,
+      sukses: wall.length,
+      proses: 0,
+      comVotes: wall.filter((w) => w.domainChoice === 'com').length,
+      myidVotes: wall.filter((w) => w.domainChoice === 'myid').length,
+      suksesAmount: 0,
+    };
+    const s = statsRows?.[0];
+    const stats = s
+      ? {
+          total: Number(s.total) || 0,
+          sukses: Number(s.sukses) || 0,
+          proses: Number(s.proses) || 0,
+          comVotes: Number(s.com_votes) || 0,
+          myidVotes: Number(s.myid_votes) || 0,
+          suksesAmount: Number(s.sukses_amount) || 0,
+        }
+      : fallbackStats;
+
+    let mine = [];
+    let all = null;
+    if (session?.user) {
+      const ownRows = await sbFetch(cfg, `/rest/v1/contributions?user_id=eq.${encodeURIComponent(session.user.id)}&select=*&order=created_at.desc&limit=50`, {
+        token: session.accessToken,
+      }).catch(() => []);
+      mine = (ownRows || []).map((r) => mapContribution(r));
+      if (isAdmin && reqUrl.searchParams.get('all') === '1') {
+        const allRows = await sbFetch(cfg, '/rest/v1/contributions?select=*&order=created_at.desc&limit=300', {
+          token: session.accessToken,
+        });
+        const pMap = await loadPublicProfilesMap(cfg, (allRows || []).map((r) => r.user_id));
+        all = (allRows || []).map((r) => mapContribution(r, pMap));
+      }
+    }
+    return json({ stats, wall, mine, all });
+  }
+
+  if (request.method === 'POST' && !itemMatch) {
+    const guard = await requirePermission(request, env, ['hasAny']);
+    if (guard.error) return guard.error;
+    const body = await readJsonBody(request);
+    const donorName = String(body.donorName || '').trim();
+    if (donorName.length < 1 || donorName.length > 120) return json({ error: 'Nama wajib diisi (1–120 karakter).' }, 400);
+    const domainChoice = body.domainChoice === 'com' ? 'com' : body.domainChoice === 'myid' ? 'myid' : '';
+    if (!domainChoice) return json({ error: 'Pilih opini domain terlebih dahulu.' }, 400);
+    const rawAmount = domainChoice === 'com' ? COM_DOMAIN_AMOUNT : Math.round(Number(body.amount));
+    if (!Number.isFinite(rawAmount) || rawAmount < 1 || rawAmount > 100_000_000) {
+      return json({ error: 'Nominal kontribusi my.id minimal Rp 1 (maksimal Rp 100.000.000).' }, 400);
+    }
+    const row = {
+      user_id: guard.session.user.id,
+      donor_name: donorName,
+      domain_choice: domainChoice,
+      amount: domainChoice === 'com' ? COM_DOMAIN_AMOUNT : rawAmount,
+      note: String(body.note || '').slice(0, 500),
+      status: 'proses',
+    };
+    const inserted = await sbFetch(cfg, '/rest/v1/contributions?select=*', {
+      method: 'POST',
+      body: row,
+      token: guard.session.accessToken,
+      prefer: 'return=representation',
+    });
+    return json({ ok: true, item: mapContribution(inserted[0]) }, 201);
+  }
+
+  if (itemMatch && (request.method === 'PATCH' || request.method === 'PUT')) {
+    const guard = await requireAdmin(request, env);
+    if (guard.error) return guard.error;
+    const id = decodeURIComponent(itemMatch[1]);
+    if (!UUID_RE.test(id)) return json({ error: 'ID kontribusi tidak valid.' }, 400);
+    const body = await readJsonBody(request);
+    if (!['proses', 'sukses'].includes(body.status)) return json({ error: 'Status harus "proses" atau "sukses".' }, 400);
+    const updated = await sbFetch(cfg, `/rest/v1/contributions?id=eq.${encodeURIComponent(id)}&select=*`, {
+      method: 'PATCH',
+      body: { status: body.status },
+      token: guard.session.accessToken,
+      prefer: 'return=representation',
+    });
+    if (!updated?.length) return json({ error: 'Kontribusi tidak ditemukan.' }, 404);
+    return json({ ok: true, item: mapContribution(updated[0]) });
+  }
+
+  if (itemMatch && request.method === 'DELETE') {
+    const guard = await requireAdmin(request, env);
+    if (guard.error) return guard.error;
+    const id = decodeURIComponent(itemMatch[1]);
+    if (!UUID_RE.test(id)) return json({ error: 'ID kontribusi tidak valid.' }, 400);
+    await sbFetch(cfg, `/rest/v1/contributions?id=eq.${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      token: guard.session.accessToken,
+      prefer: 'return=minimal',
+    });
+    return json({ ok: true });
+  }
+
+  return json({ error: 'Metode tidak diizinkan.' }, 405);
+}
+
+function mapRoomSummary(room, memberRows, profileMap, uid) {
+  const members = memberRows.filter((m) => m.room_id === room.id);
+  const creator = profileMap.get(room.creator_id);
+  return {
+    id: room.id,
+    name: room.name,
+    isPrivate: Boolean(room.is_private),
+    maxMembers: room.max_members,
+    memberCount: members.length,
+    isFull: members.length >= room.max_members,
+    creatorId: room.creator_id,
+    creatorName: creator?.name || 'Anggota BDP',
+    creatorAvatar: creator?.avatar || '',
+    createdAt: room.created_at,
+    isMember: Boolean(uid && members.some((m) => m.user_id === uid)),
+    isCreator: Boolean(uid && room.creator_id === uid),
+    previewMembers: members.slice(0, 6).map((m) => {
+      const p = profileMap.get(m.user_id);
+      return { id: m.user_id, name: p?.name || 'Anggota', avatar: p?.avatar || '' };
+    }),
+  };
+}
+
+function mapChatMessage(row, profileMap) {
+  const p = profileMap.get(row.user_id);
+  return {
+    id: row.id,
+    roomId: row.room_id,
+    userId: row.user_id,
+    body: row.body,
+    createdAt: row.created_at,
+    authorName: p?.name || 'Anggota',
+    authorAvatar: p?.avatar || '',
+  };
+}
+
+async function handleRooms(request, env, pathname) {
+  const cfg = getConfig(env);
+  if (!cfg.configured) return json({ error: 'Supabase belum dikonfigurasi.', code: 'NOT_CONFIGURED' }, 503);
+
+  if (pathname === '/api/rooms' && request.method === 'GET') {
+    const session = await getSessionUser(request, env);
+    const uid = session?.user?.id || '';
+    const rooms = await sbFetch(cfg, '/rest/v1/chat_rooms?select=id,name,creator_id,max_members,is_private,created_at&order=created_at.desc&limit=100');
+    if (!rooms?.length) return json({ items: [], total: 0 });
+    const inList = rooms.map((r) => r.id).join(',');
+    const members = await sbFetch(cfg, `/rest/v1/room_members?room_id=in.(${inList})&select=room_id,user_id,joined_at&order=joined_at.asc&limit=5000`).catch(() => []);
+    const pMap = await loadPublicProfilesMap(cfg, [...rooms.map((r) => r.creator_id), ...(members || []).map((m) => m.user_id)]);
+    const items = rooms.map((r) => mapRoomSummary(r, members || [], pMap, uid));
+    return json({ items, total: items.length });
+  }
+
+  if (pathname === '/api/rooms' && request.method === 'POST') {
+    const guard = await requireUser(request, env);
+    if (guard.error) return guard.error;
+    const body = await readJsonBody(request);
+    const name = String(body.name || '').trim();
+    const maxMembers = Math.round(Number(body.maxMembers ?? 20));
+    const isPrivate = Boolean(body.isPrivate);
+    const pin = String(body.pin || '').trim();
+    if (!name || name.length > 80) return json({ error: 'Nama room wajib 1–80 karakter.' }, 400);
+    if (!Number.isInteger(maxMembers) || maxMembers < 2 || maxMembers > 100) return json({ error: 'Jumlah maksimal user harus antara 2 sampai 100.' }, 400);
+    if (isPrivate && !/^\d{6}$/.test(pin)) return json({ error: 'Room privat wajib menggunakan PIN tepat 6 digit angka.' }, 400);
+    try {
+      const id = await sbRpc(cfg, 'create_chat_room', {
+        p_name: name,
+        p_max_members: maxMembers,
+        p_is_private: isPrivate,
+        p_pin: isPrivate ? pin : '',
+      }, guard.session.accessToken);
+      return json({ ok: true, id }, 201);
+    } catch (err) {
+      return mapRpcError(err);
+    }
+  }
+
+  const msgDeleteMatch = pathname.match(/^\/api\/rooms\/messages\/([^/]+)$/);
+  if (msgDeleteMatch && request.method === 'DELETE') {
+    const guard = await requireUser(request, env);
+    if (guard.error) return guard.error;
+    const msgId = decodeURIComponent(msgDeleteMatch[1]);
+    if (!UUID_RE.test(msgId)) return json({ error: 'ID pesan tidak valid.' }, 400);
+    const rows = await sbFetch(cfg, `/rest/v1/chat_messages?id=eq.${encodeURIComponent(msgId)}&select=id,user_id&limit=1`, {
+      token: guard.session.accessToken,
+    });
+    const msg = rows?.[0];
+    if (!msg) return json({ error: 'Pesan tidak ditemukan atau room sudah ditutup.' }, 404);
+    if (msg.user_id !== guard.session.user.id && guard.session.user.role !== 'admin') {
+      return json({ error: 'Anda hanya dapat menghapus pesan Anda sendiri.' }, 403);
+    }
+    await sbFetch(cfg, `/rest/v1/chat_messages?id=eq.${encodeURIComponent(msgId)}`, {
+      method: 'DELETE',
+      token: guard.session.accessToken,
+      prefer: 'return=minimal',
+    });
+    return json({ ok: true });
+  }
+
+  const subMatch = pathname.match(/^\/api\/rooms\/([^/]+)(?:\/(join|leave|close|messages))?$/);
+  if (!subMatch) return json({ error: 'Endpoint room tidak ditemukan.' }, 404);
+  const roomId = decodeURIComponent(subMatch[1]);
+  const action = subMatch[2] || '';
+  if (!UUID_RE.test(roomId)) return json({ error: 'ID room tidak valid.' }, 400);
+
+  if (!action && request.method === 'GET') {
+    const session = await getSessionUser(request, env);
+    const uid = session?.user?.id || '';
+    const isAdmin = session?.user?.role === 'admin' && session.user.status !== 'suspended';
+    const rooms = await sbFetch(cfg, `/rest/v1/chat_rooms?id=eq.${encodeURIComponent(roomId)}&select=id,name,creator_id,max_members,is_private,created_at&limit=1`);
+    const room = rooms?.[0];
+    if (!room) return json({ error: 'Room ini sudah ditutup / dibubarkan. Seluruh histori chat-nya telah dihapus.', code: 'ROOM_CLOSED' }, 404);
+    const memberRows = await sbFetch(cfg, `/rest/v1/room_members?room_id=eq.${encodeURIComponent(roomId)}&select=room_id,user_id,joined_at&order=joined_at.asc`);
+    const isMember = Boolean(uid && (memberRows || []).some((m) => m.user_id === uid));
+    const canRead = isMember || isAdmin;
+    const pMap = await loadPublicProfilesMap(cfg, [room.creator_id, ...(memberRows || []).map((m) => m.user_id)]);
+    let messages = [];
+    if (canRead && session?.accessToken) {
+      const msgRows = await sbFetch(cfg, `/rest/v1/chat_messages?room_id=eq.${encodeURIComponent(roomId)}&select=id,room_id,user_id,body,created_at&order=created_at.asc&limit=300`, {
+        token: session.accessToken,
+      }).catch(() => []);
+      const missingIds = (msgRows || []).map((m) => m.user_id).filter((id) => !pMap.has(id));
+      if (missingIds.length) {
+        const extra = await loadPublicProfilesMap(cfg, missingIds);
+        for (const [k, v] of extra) pMap.set(k, v);
+      }
+      messages = (msgRows || []).map((m) => mapChatMessage(m, pMap));
+    }
+    return json({
+      room: {
+        ...mapRoomSummary(room, memberRows || [], pMap, uid),
+        members: (memberRows || []).map((m) => ({
+          id: m.user_id,
+          joinedAt: m.joined_at,
+          isCreator: m.user_id === room.creator_id,
+          ...(pMap.get(m.user_id) || { name: 'Anggota', avatar: '' }),
+        })),
+        canRead,
+      },
+      messages,
+    });
+  }
+
+  if (action === 'join' && request.method === 'POST') {
+    const guard = await requireUser(request, env);
+    if (guard.error) return guard.error;
+    const body = await readJsonBody(request);
+    try {
+      const result = await sbRpc(cfg, 'join_chat_room', { p_room_id: roomId, p_pin: String(body.pin || '').trim() }, guard.session.accessToken);
+      return json({ ok: true, ...(result || {}) });
+    } catch (err) {
+      return mapRpcError(err);
+    }
+  }
+
+  if (action === 'leave' && request.method === 'POST') {
+    const guard = await requireUser(request, env);
+    if (guard.error) return guard.error;
+    try {
+      await sbRpc(cfg, 'leave_chat_room', { p_room_id: roomId }, guard.session.accessToken);
+      return json({ ok: true });
+    } catch (err) {
+      return mapRpcError(err);
+    }
+  }
+
+  if ((action === 'close' && request.method === 'POST') || (!action && request.method === 'DELETE')) {
+    const guard = await requireUser(request, env);
+    if (guard.error) return guard.error;
+    try {
+      await sbRpc(cfg, 'close_chat_room', { p_room_id: roomId }, guard.session.accessToken);
+      return json({ ok: true, deletedHistory: true });
+    } catch (err) {
+      return mapRpcError(err);
+    }
+  }
+
+  if (action === 'messages' && request.method === 'POST') {
+    const guard = await requireUser(request, env);
+    if (guard.error) return guard.error;
+    const body = await readJsonBody(request);
+    const text = String(body.body || '').trim();
+    if (!text || text.length > 2000) return json({ error: 'Pesan wajib 1–2000 karakter.' }, 400);
+    let inserted;
+    try {
+      inserted = await sbFetch(cfg, '/rest/v1/chat_messages?select=*', {
+        method: 'POST',
+        body: { room_id: roomId, user_id: guard.session.user.id, body: text },
+        token: guard.session.accessToken,
+        prefer: 'return=representation',
+      });
+    } catch (err) {
+      if (err.status === 403 || err?.details?.code === '42501') {
+        return json({ error: 'Anda harus bergabung ke room ini terlebih dahulu sebelum mengirim pesan (atau room sudah ditutup).', code: 'NOT_A_MEMBER' }, 403);
+      }
+      throw err;
+    }
+    const pMap = await loadPublicProfilesMap(cfg, [guard.session.user.id]);
+    return json({ ok: true, item: mapChatMessage(inserted[0], pMap) }, 201);
+  }
+
+  return json({ error: 'Metode tidak diizinkan.' }, 405);
+}
+
+function sanitizeThreadItems(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .slice(0, 30)
+    .map((item) => ({ text: String(item?.text ?? item ?? '').trim().slice(0, 2000) }))
+    .filter((item) => item.text);
+}
+
+function mapHighlight(row, profileMap) {
+  const author = profileMap.get(row.user_id);
+  return {
+    userId: row.user_id,
+    kind: row.kind,
+    title: row.title || '',
+    body: row.body || '',
+    mediaUrl: row.media_url || '',
+    threadItems: Array.isArray(row.thread_items) ? row.thread_items : [],
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    author: author || { id: row.user_id, name: 'Anggota BDP', avatar: '', headline: '' },
+  };
+}
+
+function validateHighlightPayload(body) {
+  const kind = ['video', 'image', 'thread'].includes(body.kind) ? body.kind : '';
+  if (!kind) {
+    const err = new Error('Jenis sorotan harus video, image, atau thread.');
+    err.status = 400;
+    throw err;
+  }
+  const mediaUrl = String(body.mediaUrl || '').trim().slice(0, 1000);
+  const text = String(body.body || '').slice(0, 8000);
+  const threadItems = kind === 'thread' ? sanitizeThreadItems(body.threadItems) : [];
+  if (kind !== 'thread' && !isSafeUrl(mediaUrl, { allowHash: false })) {
+    const err = new Error('Sorotan gambar/video wajib memiliki URL media yang valid (https:// atau unggah file).');
+    err.status = 400;
+    throw err;
+  }
+  if (mediaUrl && !isSafeUrl(mediaUrl, { allowHash: false })) {
+    const err = new Error('URL media tidak valid.');
+    err.status = 400;
+    throw err;
+  }
+  if (kind === 'thread' && !text.trim() && !threadItems.length) {
+    const err = new Error('Utasan tidak boleh kosong. Tulis minimal satu paragraf utasan.');
+    err.status = 400;
+    throw err;
+  }
+  return {
+    kind,
+    title: String(body.title || '').trim().slice(0, 160),
+    body: text,
+    media_url: kind === 'thread' ? (mediaUrl || '') : mediaUrl,
+    thread_items: threadItems,
+    updated_at: new Date().toISOString(),
+  };
+}
+
+async function handleHighlights(request, env, pathname) {
+  const cfg = getConfig(env);
+  if (!cfg.configured) return json({ error: 'Supabase belum dikonfigurasi.', code: 'NOT_CONFIGURED' }, 503);
+  const userMatch = pathname.match(/^\/api\/highlights\/([^/]+)$/);
+
+  if (request.method === 'GET' && !userMatch) {
+    const session = await getSessionUser(request, env);
+    const uid = session?.user?.id || '';
+    const rows = await sbFetch(cfg, '/rest/v1/highlights?select=*&order=updated_at.desc&limit=100');
+    const pMap = await loadPublicProfilesMap(cfg, (rows || []).map((r) => r.user_id));
+    const items = (rows || []).map((r) => mapHighlight(r, pMap));
+    return json({ items, total: items.length, mine: items.find((i) => i.userId === uid) || null });
+  }
+
+  if (request.method === 'POST' && !userMatch) {
+    const guard = await requirePermission(request, env, ['canWrite']);
+    if (guard.error) return guard.error;
+    const body = await readJsonBody(request);
+    const payload = validateHighlightPayload(body);
+    const row = { ...payload, user_id: guard.session.user.id };
+    const saved = await sbFetch(cfg, '/rest/v1/highlights?on_conflict=user_id&select=*', {
+      method: 'POST',
+      body: row,
+      token: guard.session.accessToken,
+      prefer: 'resolution=merge-duplicates,return=representation',
+    });
+    const pMap = await loadPublicProfilesMap(cfg, [guard.session.user.id]);
+    return json({ ok: true, item: mapHighlight(saved[0], pMap) }, 201);
+  }
+
+  if (userMatch && (request.method === 'PUT' || request.method === 'PATCH')) {
+    const guard = await requirePermission(request, env, ['canWrite', 'canEdit']);
+    if (guard.error) return guard.error;
+    const targetUid = decodeURIComponent(userMatch[1]);
+    if (!UUID_RE.test(targetUid)) return json({ error: 'ID pengguna tidak valid.' }, 400);
+    if (guard.session.user.role !== 'admin' && targetUid !== guard.session.user.id) {
+      return json({ error: 'Anda hanya dapat mengedit Sorotan milik Anda sendiri.' }, 403);
+    }
+    const body = await readJsonBody(request);
+    const payload = validateHighlightPayload(body);
+    const updated = await sbFetch(cfg, `/rest/v1/highlights?user_id=eq.${encodeURIComponent(targetUid)}&select=*`, {
+      method: 'PATCH',
+      body: payload,
+      token: guard.session.accessToken,
+      prefer: 'return=representation',
+    });
+    if (!updated?.length) return json({ error: 'Sorotan tidak ditemukan.' }, 404);
+    const pMap = await loadPublicProfilesMap(cfg, [targetUid]);
+    return json({ ok: true, item: mapHighlight(updated[0], pMap) });
+  }
+
+  if (userMatch && request.method === 'DELETE') {
+    const guard = await requireUser(request, env);
+    if (guard.error) return guard.error;
+    const targetUid = decodeURIComponent(userMatch[1]);
+    if (!UUID_RE.test(targetUid)) return json({ error: 'ID pengguna tidak valid.' }, 400);
+    if (guard.session.user.role !== 'admin' && targetUid !== guard.session.user.id) {
+      return json({ error: 'Anda hanya dapat menghapus Sorotan milik Anda sendiri.' }, 403);
+    }
+    await sbFetch(cfg, `/rest/v1/highlights?user_id=eq.${encodeURIComponent(targetUid)}`, {
+      method: 'DELETE',
+      token: guard.session.accessToken,
+      prefer: 'return=minimal',
+    });
+    return json({ ok: true });
+  }
+
+  return json({ error: 'Metode tidak diizinkan.' }, 405);
 }
 
 // ============================================================================
@@ -1100,9 +1899,22 @@ export default {
         return new Response(JSON.stringify({ ok: true }), { status: 200, headers });
       }
 
-      // Articles (publik GET, admin tulis)
+      // Articles (publik GET; admin & user berizin menulis/mengedit)
       if (pathname === '/api/articles' || pathname.startsWith('/api/articles/')) {
         return await handleArticles(request, env, pathname);
+      }
+
+      // Komunitas: Profil, Upload Pengguna, Kontribusi, Room Chat & Sorotan
+      if (pathname === '/api/profile') return await handleProfile(request, env);
+      if (pathname === '/api/upload' && request.method === 'POST') return await handleUserUpload(request, env);
+      if (pathname === '/api/contributions' || pathname.startsWith('/api/contributions/')) {
+        return await handleContributions(request, env, pathname);
+      }
+      if (pathname === '/api/rooms' || pathname.startsWith('/api/rooms/')) {
+        return await handleRooms(request, env, pathname);
+      }
+      if (pathname === '/api/highlights' || pathname.startsWith('/api/highlights/')) {
+        return await handleHighlights(request, env, pathname);
       }
 
       // Admin endpoints

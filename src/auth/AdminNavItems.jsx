@@ -39,17 +39,35 @@ const ADMIN_LINKS = [
   },
 ];
 
-export function AdminNavItems({ dark = false, onNavigate }) {
-  const { isAdmin } = usePortal();
-  const { pathname } = useLocation();
-  if (!isAdmin) return null;
+const CONTRIBUTOR_LINKS = [
+  {
+    to: '/profil',
+    label: 'Profil Saya',
+    icon: (
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" />
+      </svg>
+    ),
+  },
+  {
+    to: '/kontribusi',
+    label: 'Kontribusi',
+    icon: (
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+      </svg>
+    ),
+  },
+];
 
+function NavSection({ label, links, dark, onNavigate, pathname }) {
+  if (!links.length) return null;
   return (
     <>
       <li className={`bdp-sidebar-section-label ${dark ? 'is-dark' : ''}`} aria-hidden="true">
-        Admin Panel
+        {label}
       </li>
-      {ADMIN_LINKS.map((item) => {
+      {links.map((item) => {
         const active = pathname === item.to || pathname.startsWith(`${item.to}/`);
         return (
           <li key={item.to}>
@@ -69,6 +87,36 @@ export function AdminNavItems({ dark = false, onNavigate }) {
           </li>
         );
       })}
+    </>
+  );
+}
+
+export function AdminNavItems({ dark = false, onNavigate }) {
+  const { user, isAdmin, hasAnyPermission, canWrite, canEdit } = usePortal();
+  const { pathname } = useLocation();
+  if (!user || (!isAdmin && !hasAnyPermission)) return null;
+
+  const contributorLinks = isAdmin ? [] : [
+    ...CONTRIBUTOR_LINKS,
+    ...(canWrite || canEdit ? [{ ...ADMIN_LINKS[1], label: 'Tulis Artikel' }] : []),
+  ];
+
+  return (
+    <>
+      <NavSection
+        label="Admin Panel"
+        links={isAdmin ? [...CONTRIBUTOR_LINKS, ...ADMIN_LINKS] : []}
+        dark={dark}
+        onNavigate={onNavigate}
+        pathname={pathname}
+      />
+      <NavSection
+        label="Kontributor"
+        links={contributorLinks}
+        dark={dark}
+        onNavigate={onNavigate}
+        pathname={pathname}
+      />
     </>
   );
 }
