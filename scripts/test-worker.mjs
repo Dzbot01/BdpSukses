@@ -6,7 +6,8 @@
  * Jalankan: node scripts/test-worker.mjs
  */
 import assert from 'node:assert/strict';
-import worker, { sanitizeArticleHtml, parseCookies } from '../worker/index.js';
+import { readFileSync } from 'node:fs';
+import worker, { sanitizeArticleHtml, parseCookies, buildHighlightOgMeta } from '../worker/index.js';
 
 const results = [];
 const pass = (name) => results.push(`✓ ${name}`);
@@ -858,6 +859,89 @@ try {
     assert.equal(pubCfg.kontribusi.developerNote, 'Catatan dev uji Worker.');
     assert.equal(pubCfg.assets['kontribusi.banner']?.url, 'https://cdn.example.com/banner-kontribusi.jpg');
     pass('Artikel kontributor: canWrite membuat (tanpa featured), canEdit tidak bisa membuat/membajak artikel orang lain; pengaturan Kontribusi live di /api/config');
+  }
+
+  // 16. Preview WhatsApp / Open Graph: default komunitas alumni & per-sorotan GET /sorotan/:id
+  {
+    const spaHtml = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+    assert.ok(spaHtml.includes('<!-- bdp-og:start -->') && spaHtml.includes('<!-- bdp-og:end -->'), 'index.html memiliki blok OG default');
+    assert.ok(spaHtml.includes('Platform komunitas alumni Globin jurusan BDP (Bisnis Daring dan Pemasaran)'), 'deskripsi OG komunitas alumni BDP');
+    assert.ok(spaHtml.includes('https://bdpsukses.my.id/assets/portal/og-preview.jpg'), 'og:image default absolut');
+
+    const ogEnv = {
+      ...BASE_ENV,
+      ASSETS: {
+        fetch: async (req) => {
+          const p = new URL(req.url).pathname;
+          if (p === '/index.html' || p === '/') {
+            return new Response(spaHtml, { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+          }
+          return new Response(`ASSET:${p}`, { status: 200 });
+        },
+      },
+    };
+
+    // Posting gambar + caption oleh user berizin; judul mengandung karakter HTML & kutip untuk uji anti-XSS.
+    const created = await call('/api/highlights', {
+      method: 'POST', cookie: 'bdp_at=user-jwt', env: ogEnv,
+      body: {
+        kind: 'image',
+        title: 'Karya <script>alert(1)</script> & "Etalase"',
+        mediaUrl: 'https://cdn.example.com/karya-etalase.jpg',
+        body: 'Praktik menyusun display produk & melayani pelanggan saat PKL.',
+      },
+    });
+    assert.equal(created.status, 201);
+    const createdItem = (await created.json()).item;
+    assert.equal(createdItem.id, USER_AUTH.id, 'mapHighlight menyertakan id untuk URL share');
+
+    const shareRes = await call(`/sorotan/${USER_AUTH.id}`, { env: ogEnv });
+    assert.equal(shareRes.status, 200);
+    assert.match(shareRes.headers.get('content-type') || '', /text\/html/);
+    assert.match(shareRes.headers.get('cache-control') || '', /s-maxage=300/);
+    const shareHtml = await shareRes.text();
+    assert.equal((shareHtml.match(/<!-- bdp-og:start -->/g) || []).length, 1, 'blok OG tidak ganda');
+    assert.ok(!shareHtml.includes('<script>alert(1)</script>'), 'judul sorotan tidak menyuntikkan HTML mentah');
+    assert.ok(shareHtml.includes('Karya &lt;script&gt;alert(1)&lt;/script&gt; &amp; &quot;Etalase&quot;'), 'judul OG di-escape');
+    assert.ok(shareHtml.includes('content="article"'), 'og:type article');
+    assert.ok(shareHtml.includes('Praktik menyusun display produk &amp; melayani pelanggan saat PKL.'), 'caption masuk og:description');
+    assert.ok(shareHtml.includes(`property="og:url" content="https://bdpsukses.example.com/sorotan/${USER_AUTH.id}"`), 'og:url kanonik per sorotan');
+    assert.ok(shareHtml.includes('property="og:image" content="https://cdn.example.com/karya-etalase.jpg"'), 'og:image memakai gambar sorotan');
+    assert.ok(shareHtml.includes('property="og:image:type" content="image/jpeg"'), 'MIME gambar sorotan');
+    assert.ok(shareHtml.includes('name="twitter:card" content="summary_large_image"'), 'twitter card large image');
+    assert.ok(shareHtml.includes('spa-bootstrap:start'), 'HTML SPA tetap utuh untuk browser');
+
+    // Edit menjadi video YouTube + caption -> thumbnail YouTube & og:video otomatis.
+    const toVideo = await call(`/api/highlights/${USER_AUTH.id}`, {
+      method: 'PUT', cookie: 'bdp_at=user-jwt', env: ogEnv,
+      body: { kind: 'video', title: '', mediaUrl: 'https://youtu.be/dQw4w9WgXcQ', body: 'Dokumentasi video kunjungan industri BDP.' },
+    });
+    assert.equal(toVideo.status, 200);
+    const videoHtml = await (await call(`/sorotan/${USER_AUTH.id}`, { env: ogEnv })).text();
+    assert.ok(videoHtml.includes('property="og:image" content="https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"'), 'thumbnail YouTube untuk preview');
+    assert.ok(videoHtml.includes('property="og:video" content="https://www.youtube.com/watch?v=dQw4w9WgXcQ"'), 'og:video YouTube');
+    assert.ok(videoHtml.includes('Dokumentasi video kunjungan industri BDP.'), 'caption video masuk OG');
+
+    // HEAD untuk crawler & ID tidak dikenal / tanpa secret -> tetap 200 dengan OG default komunitas.
+    const headRes = await call(`/sorotan/${USER_AUTH.id}`, { method: 'HEAD', env: ogEnv });
+    assert.equal(headRes.status, 200);
+    const unknownHtml = await (await call('/sorotan/99999999-0000-4000-8000-000000000009', { env: ogEnv })).text();
+    assert.ok(unknownHtml.includes('Platform komunitas alumni Globin jurusan BDP (Bisnis Daring dan Pemasaran)'), 'ID tak dikenal memakai deskripsi komunitas');
+    assert.ok(unknownHtml.includes('property="og:image" content="https://bdpsukses.example.com/assets/portal/og-preview.jpg"'), 'fallback og-preview.jpg');
+    const noSecretHtml = await (await call(`/sorotan/${USER_AUTH.id}`, { env: { ASSETS: ogEnv.ASSETS } })).text();
+    assert.ok(noSecretHtml.includes('Platform komunitas alumni Globin jurusan BDP (Bisnis Daring dan Pemasaran)'), 'tanpa secret tetap mengembalikan OG default');
+
+    // Helper murni: URL relatif unggahan dibuat absolut; javascript: ditolak; MP4 memiliki og:video.
+    const relMeta = buildHighlightOgMeta({ userId: USER_AUTH.id, kind: 'image', mediaUrl: '/media/foto.png', title: '', body: '' }, 'https://bdpsukses.my.id');
+    assert.equal(relMeta.image, 'https://bdpsukses.my.id/media/foto.png');
+    const badMeta = buildHighlightOgMeta({ userId: USER_AUTH.id, kind: 'image', mediaUrl: 'javascript:alert(1)', title: '', body: '' }, 'https://bdpsukses.my.id');
+    assert.equal(badMeta.image, 'https://bdpsukses.my.id/assets/portal/og-preview.jpg');
+    const mp4Meta = buildHighlightOgMeta({ userId: USER_AUTH.id, kind: 'video', mediaUrl: 'https://cdn.example.com/video.mp4', title: '', body: '' }, 'https://bdpsukses.my.id');
+    assert.equal(mp4Meta.videoUrl, 'https://cdn.example.com/video.mp4');
+    assert.equal(mp4Meta.videoType, 'video/mp4');
+
+    await call(`/api/highlights/${USER_AUTH.id}`, { method: 'DELETE', cookie: 'bdp_at=user-jwt', env: ogEnv });
+    pass('Preview WhatsApp/OG: default komunitas alumni BDP & /sorotan/:id (gambar/video+caption, thumbnail YouTube, anti-XSS, fallback aman)');
   }
 
   console.log(results.join('\n'));

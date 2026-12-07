@@ -18,6 +18,32 @@ const USER_STORAGE_BUCKET = 'user-media';
 const PORTAL_LOGO_URL = '/assets/portal/logo-smk-globin.png';
 const COM_DOMAIN_AMOUNT = 3111;
 
+// Catatan: di workerd, named export non-fungsi dianggap ExportedHandler dan menyebabkan gagal startup.
+// Simpan konstanta sebagai internal & ekspor hanya fungsi murni bila dibutuhkan skrip build/test.
+const SITE_ORIGIN = 'https://bdpsukses.my.id';
+const DEFAULT_OG_DESCRIPTION =
+  'Platform komunitas alumni Globin jurusan BDP (Bisnis Daring dan Pemasaran) — ruang berbagi sorotan karya & momen, artikel pembelajaran, room diskusi, profil alumni, serta kontribusi bersama angkatan 2023–2026.';
+const DEFAULT_OG_META = Object.freeze({
+  siteName: 'BDP Sukses — SMK Globin Bogor',
+  title: 'BDP Sukses — Komunitas Alumni BDP SMK Globin',
+  description: DEFAULT_OG_DESCRIPTION,
+  url: `${SITE_ORIGIN}/`,
+  type: 'website',
+  image: `${SITE_ORIGIN}/assets/portal/og-preview.jpg`,
+  imageType: 'image/jpeg',
+  imageWidth: 1200,
+  imageHeight: 630,
+  imageAlt: 'BDP Sukses — Platform Komunitas Alumni Globin Jurusan Bisnis Daring dan Pemasaran',
+});
+
+export function getDefaultOgMeta(origin = SITE_ORIGIN) {
+  return {
+    ...DEFAULT_OG_META,
+    url: `${String(origin || SITE_ORIGIN).replace(/\/+$/, '')}/`,
+    image: `${String(origin || SITE_ORIGIN).replace(/\/+$/, '')}/assets/portal/og-preview.jpg`,
+  };
+}
+
 const DEFAULT_DEVELOPER_NOTE =
   'Terima kasih sudah menjadi bagian dari perjalanan BDP 2023–2026. Kontribusi teman-teman membantu biaya perpanjangan domain, server, dan pengembangan fitur portal kelas (Room Chat, Sorotan, Artikel, hingga arsip kenangan kita). Pilih opini domain di bawah — setiap dukungan sangat berarti agar rumah digital kita tetap hidup!';
 
@@ -1722,6 +1748,7 @@ function sanitizeThreadItems(raw) {
 function mapHighlight(row, profileMap) {
   const author = profileMap.get(row.user_id);
   return {
+    id: row.user_id,
     userId: row.user_id,
     kind: row.kind,
     title: row.title || '',
@@ -1840,6 +1867,218 @@ async function handleHighlights(request, env, pathname) {
 }
 
 // ============================================================================
+// Open Graph / WhatsApp URL Preview (situs umum & tautan bagikan /sorotan/:id)
+// ============================================================================
+const OG_START = '<!-- bdp-og:start -->';
+const OG_END = '<!-- bdp-og:end -->';
+
+function escapeOgAttr(value) {
+  return String(value ?? '')
+    .replace(/[\u0000-\u001f\u007f]/g, ' ')
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function collapseText(value, maxLen) {
+  const clean = String(value || '').replace(/\s+/g, ' ').trim();
+  if (clean.length <= maxLen) return clean;
+  return `${clean.slice(0, Math.max(1, maxLen - 1)).trimEnd()}…`;
+}
+
+function toAbsolutePublicMedia(rawUrl, origin) {
+  const v = String(rawUrl || '').trim();
+  if (!v || /[\s"'<>\\]/.test(v)) return '';
+  if (/^https:\/\/[^\s]+$/i.test(v)) return v;
+  if (v.startsWith('/') && !v.startsWith('//')) return `${origin}${v}`;
+  return '';
+}
+
+function extractYouTubeId(rawUrl) {
+  const m = String(rawUrl || '').match(
+    /(?:youtube\.com\/(?:watch\?[^#]*v=|shorts\/|embed\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})(?:[?&#/]|$)/i,
+  );
+  return m ? m[1] : '';
+}
+
+function guessImageMime(url) {
+  const path = String(url || '').split(/[?#]/)[0].toLowerCase();
+  if (path.endsWith('.png')) return 'image/png';
+  if (path.endsWith('.webp')) return 'image/webp';
+  if (path.endsWith('.gif')) return 'image/gif';
+  if (/\.(jpe?g)$/.test(path)) return 'image/jpeg';
+  return '';
+}
+
+/** Render blok meta Open Graph + Twitter Card (semua nilai di-escape untuk atribut HTML). */
+export function renderOgMetaBlock(meta = DEFAULT_OG_META) {
+  const m = { ...DEFAULT_OG_META, ...meta };
+  const lines = [
+    OG_START,
+    `    <meta name="description" content="${escapeOgAttr(m.description)}" />`,
+    '    <meta name="theme-color" content="#4c1d95" />',
+    `    <link rel="canonical" href="${escapeOgAttr(m.url)}" />`,
+    '    <meta property="og:locale" content="id_ID" />',
+    `    <meta property="og:type" content="${escapeOgAttr(m.type || 'website')}" />`,
+    `    <meta property="og:site_name" content="${escapeOgAttr(m.siteName)}" />`,
+    `    <meta property="og:title" content="${escapeOgAttr(m.title)}" />`,
+    `    <meta property="og:description" content="${escapeOgAttr(m.description)}" />`,
+    `    <meta property="og:url" content="${escapeOgAttr(m.url)}" />`,
+    `    <meta property="og:image" content="${escapeOgAttr(m.image)}" />`,
+    `    <meta property="og:image:secure_url" content="${escapeOgAttr(m.image)}" />`,
+  ];
+  const mime = m.imageType || guessImageMime(m.image);
+  if (mime) lines.push(`    <meta property="og:image:type" content="${escapeOgAttr(mime)}" />`);
+  if (m.imageWidth && m.imageHeight) {
+    lines.push(`    <meta property="og:image:width" content="${Number(m.imageWidth) || 1200}" />`);
+    lines.push(`    <meta property="og:image:height" content="${Number(m.imageHeight) || 630}" />`);
+  }
+  lines.push(`    <meta property="og:image:alt" content="${escapeOgAttr(m.imageAlt || m.title)}" />`);
+  if (m.videoUrl) {
+    lines.push(`    <meta property="og:video" content="${escapeOgAttr(m.videoUrl)}" />`);
+    lines.push(`    <meta property="og:video:secure_url" content="${escapeOgAttr(m.videoUrl)}" />`);
+    if (m.videoType) lines.push(`    <meta property="og:video:type" content="${escapeOgAttr(m.videoType)}" />`);
+  }
+  if (m.author) lines.push(`    <meta property="article:author" content="${escapeOgAttr(m.author)}" />`);
+  if (m.publishedTime && !Number.isNaN(Date.parse(m.publishedTime))) {
+    lines.push(`    <meta property="article:published_time" content="${escapeOgAttr(new Date(m.publishedTime).toISOString())}" />`);
+  }
+  if (m.modifiedTime && !Number.isNaN(Date.parse(m.modifiedTime))) {
+    lines.push(`    <meta property="article:modified_time" content="${escapeOgAttr(new Date(m.modifiedTime).toISOString())}" />`);
+  }
+  lines.push(
+    '    <meta name="twitter:card" content="summary_large_image" />',
+    `    <meta name="twitter:title" content="${escapeOgAttr(m.title)}" />`,
+    `    <meta name="twitter:description" content="${escapeOgAttr(m.description)}" />`,
+    `    <meta name="twitter:image" content="${escapeOgAttr(m.image)}" />`,
+    `    ${OG_END}`,
+  );
+  return lines.join('\n');
+}
+
+/** Ganti blok <!-- bdp-og:start/end --> pada index.html (atau sisipkan sebelum </head>). */
+export function injectOgMetaIntoHtml(html, meta = DEFAULT_OG_META) {
+  const block = renderOgMetaBlock(meta);
+  let out = String(html || '');
+  const re = /[ \t]*<!-- bdp-og:start -->[\s\S]*?<!-- bdp-og:end -->/;
+  if (re.test(out)) out = out.replace(re, () => `    ${block}`);
+  else if (/<\/head>/i.test(out)) out = out.replace(/<\/head>/i, `    ${block}\n  </head>`);
+  if (meta.documentTitle) {
+    out = out.replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeOgAttr(meta.documentTitle)}</title>`);
+  }
+  return out;
+}
+
+function buildDefaultShareFallbackMeta(origin) {
+  return getDefaultOgMeta(origin);
+}
+
+/** Bangun meta preview khusus 1 Sorotan untuk crawler WhatsApp/Telegram/dsb. */
+export function buildHighlightOgMeta(item, origin, requestedId = '') {
+  const fallback = buildDefaultShareFallbackMeta(origin);
+  if (!item) return fallback;
+  const shareId = item.userId || item.id || requestedId;
+  const kindLabel = item.kind === 'video' ? 'Video' : item.kind === 'image' ? 'Gambar' : 'Utasan';
+  const authorName = collapseText(item.author?.name || 'Anggota BDP', 60);
+  const rawTitle = collapseText(item.title || '', 80);
+  const title = rawTitle
+    ? collapseText(`${rawTitle} — Sorotan ${authorName}`, 105)
+    : collapseText(`Sorotan ${kindLabel} oleh ${authorName} | BDP Sukses`, 105);
+
+  const threadText = Array.isArray(item.threadItems)
+    ? item.threadItems.map((t) => t?.text || '').filter(Boolean).join(' • ')
+    : '';
+  const caption = collapseText(threadText || item.body || '', 220);
+  const description = caption || `${kindLabel} sorotan dari ${authorName} di platform komunitas alumni Globin jurusan BDP (Bisnis Daring dan Pemasaran). Lihat selengkapnya di BDP Sukses.`;
+
+  let image = '';
+  let videoUrl = '';
+  let videoType = '';
+  const mediaUrl = toAbsolutePublicMedia(item.mediaUrl, origin);
+  if (item.kind === 'image' && mediaUrl) {
+    image = mediaUrl;
+  } else if (item.kind === 'video' && item.mediaUrl) {
+    const ytId = extractYouTubeId(item.mediaUrl);
+    if (ytId) {
+      image = `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg`;
+      videoUrl = `https://www.youtube.com/watch?v=${ytId}`;
+      videoType = 'text/html';
+    } else if (mediaUrl && /\.(mp4|webm)(?:[?#].*)?$/i.test(mediaUrl)) {
+      videoUrl = mediaUrl;
+      videoType = /\.webm(?:[?#].*)?$/i.test(mediaUrl) ? 'video/webm' : 'video/mp4';
+    }
+  } else if (item.kind === 'thread' && mediaUrl) {
+    image = mediaUrl;
+  }
+
+  const isDefaultImage = !image;
+  return {
+    ...fallback,
+    type: 'article',
+    title,
+    documentTitle: `${title} | BDP Sukses`,
+    description,
+    url: `${origin}/sorotan/${encodeURIComponent(shareId)}`,
+    image: image || fallback.image,
+    imageType: isDefaultImage ? 'image/jpeg' : guessImageMime(image),
+    imageWidth: isDefaultImage ? 1200 : 0,
+    imageHeight: isDefaultImage ? 630 : 0,
+    imageAlt: rawTitle || `Sorotan ${kindLabel} oleh ${authorName}`,
+    videoUrl,
+    videoType,
+    author: authorName,
+    publishedTime: item.createdAt || '',
+    modifiedTime: item.updatedAt || '',
+  };
+}
+
+/**
+ * Layani GET /sorotan/:id melalui Worker: suntikkan OG spesifik sorotan ke index.html SPA.
+ * Bot WhatsApp tidak menjalankan JavaScript sehingga tag OG harus sudah ada di respons HTML awal.
+ */
+async function handleHighlightSharePage(request, env, shareId) {
+  if (!env.ASSETS) return new Response('Not Found', { status: 404 });
+  const url = new URL(request.url);
+  const fallbackMeta = buildDefaultShareFallbackMeta(url.origin);
+  let baseHtml = '';
+  try {
+    const indexReq = new Request(new URL('/index.html', url.origin).toString(), {
+      method: 'GET',
+      headers: { Accept: 'text/html' },
+    });
+    const res = await env.ASSETS.fetch(indexReq);
+    if (res.ok) baseHtml = await res.text();
+  } catch {
+    baseHtml = '';
+  }
+  if (!baseHtml || !/<\/head>/i.test(baseHtml)) return env.ASSETS.fetch(request);
+
+  let meta = fallbackMeta;
+  const cfg = getConfig(env);
+  if (cfg.configured && UUID_RE.test(shareId)) {
+    try {
+      const rows = await sbFetch(cfg, `/rest/v1/highlights?user_id=eq.${shareId}&select=*&limit=1`);
+      if (rows?.[0]) {
+        const pMap = await loadPublicProfilesMap(cfg, [rows[0].user_id]);
+        meta = buildHighlightOgMeta(mapHighlight(rows[0], pMap), url.origin, shareId);
+      }
+    } catch {
+      meta = fallbackMeta;
+    }
+  }
+
+  const html = injectOgMetaIntoHtml(baseHtml, meta);
+  const headers = new Headers({
+    'Content-Type': 'text/html; charset=utf-8',
+    'Cache-Control': 'public, max-age=60, s-maxage=300',
+    'X-Content-Type-Options': 'nosniff',
+  });
+  return new Response(request.method === 'HEAD' ? null : html, { status: 200, headers });
+}
+
+// ============================================================================
 // Router utama Worker
 // ============================================================================
 export default {
@@ -1848,6 +2087,10 @@ export default {
     const { pathname } = url;
 
     if (!pathname.startsWith('/api/')) {
+      const shareMatch = pathname.match(/^\/sorotan\/([0-9a-fA-F-]{36})\/?$/);
+      if (shareMatch && (request.method === 'GET' || request.method === 'HEAD')) {
+        return await handleHighlightSharePage(request, env, shareMatch[1]);
+      }
       if (env.ASSETS) return env.ASSETS.fetch(request);
       return new Response('Not Found', { status: 404 });
     }

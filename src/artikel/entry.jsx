@@ -9,6 +9,7 @@ export { HeaderAuth } from '../auth/HeaderAuth.jsx';
 export { AdminNavItems, SorotanNavIcon, RoomChatNavIcon } from '../auth/AdminNavItems.jsx';
 export { TanyaAiPage } from '../TanyaAiPage.jsx';
 export { ChallengeRoadmap } from '../ChallengeRoadmap.jsx';
+export { HomeExploreCta } from '../HomeExploreCta.jsx';
 export { PengaturanPage } from '../admin/PengaturanPage.jsx';
 export { ArticleEditorPage } from '../admin/ArticleEditorPage.jsx';
 export { UsersPage } from '../admin/UsersPage.jsx';
